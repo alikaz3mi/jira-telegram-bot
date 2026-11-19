@@ -5,6 +5,7 @@ This module provides a repository implementation for interacting with Jira Cloud
 from __future__ import annotations
 
 import json
+from datetime import date, timedelta
 import os
 import time
 from typing import Any
@@ -1709,6 +1710,63 @@ class JiraCloudRepository(TaskManagerRepositoryInterface):
                 LOGGER.warning(f"Error fetching worklogs for {issue_key}: {e}")
                 continue
 
+        return worklogs
+
+    async def get_user_worklogs_for_day(
+        self,
+        jira_username: str,
+        day: date,
+        timezone: str = "Asia/Tehran",
+    ) -> List:
+        """Get the worklogs one person registered for a calendar day.
+
+        Args:
+            jira_username: The person's Jira username
+            day: The day the work was started, in ``timezone``
+            timezone: The timezone that decides which day a worklog belongs to
+
+        Returns:
+            List of UserWorklog objects.
+        """
+        from zoneinfo import ZoneInfo
+
+        from jira_telegram_bot.entities.daily_task_tracking.user_worklog import (
+            UserWorklog,
+            parse_worklog_started,
+        )
+
+        zone = ZoneInfo(timezone)
+        wanted = jira_username.lower()
+        # The JQL date is read in the server's timezone, so ask for the
+        # neighbouring days too and decide the day precisely below.
+        jql = (
+            f'worklogAuthor = "{jira_username}" '
+            f'AND worklogDate >= "{(day - timedelta(days=1)).isoformat()}" '
+            f'AND worklogDate <= "{(day + timedelta(days=1)).isoformat()}"'
+        )
+        issues = self.jira.search_issues(jql, fields="summary", maxResults=False)
+
+        worklogs = []
+        for issue in issues:
+            for worklog in self.jira.worklogs(issue.key):
+                authors = {
+                    (getattr(worklog.author, attr, "") or "").lower()
+                    for attr in ("name", "accountId", "emailAddress")
+                }
+                if wanted not in authors:
+                    continue
+                started = parse_worklog_started(worklog.started)
+                if not started or started.astimezone(zone).date() != day:
+                    continue
+                worklogs.append(
+                    UserWorklog(
+                        issue_key=issue.key,
+                        issue_summary=getattr(issue.fields, "summary", "") or "",
+                        hours=worklog.timeSpentSeconds / 3600.0,
+                        comment=getattr(worklog, "comment", "") or "",
+                        started_at=started,
+                    )
+                )
         return worklogs
 
     async def get_issue_changelogs(self, issue_keys: List[str]) -> Dict[str, List]:

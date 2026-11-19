@@ -987,6 +987,9 @@ def _configure_daily_task_tracking(container: Container):
     from jira_telegram_bot.use_cases.daily_task_tracking.send_daily_task_reminders_use_case import (
         SendDailyTaskRemindersUseCase,
     )
+    from jira_telegram_bot.use_cases.daily_task_tracking.send_evening_worklog_summary_use_case import (
+        SendEveningWorklogSummaryUseCase,
+    )
     from jira_telegram_bot.frameworks.telegram.daily_task_tracking_handler import (
         DailyTaskTrackingHandler,
     )
@@ -1186,10 +1189,24 @@ def _configure_daily_task_tracking(container: Container):
         )
     )
 
+    container[SendEveningWorklogSummaryUseCase] = Singleton(
+        lambda c: SendEveningWorklogSummaryUseCase(
+            user_config_repository=c[UserConfigInterface],
+            task_manager_repository=c[TaskManagerRepositoryInterface],
+            telegram_notifier=c[TelegramNotifierInterface],
+            workday_hours=c[DailyTaskTrackerSettings].WORKDAY_HOURS,
+            timezone=c[DailyTaskTrackerSettings].TIMEZONE,
+            exclude_users=c[DailyTaskTrackerSettings].EVENING_EXCLUDE_USERS,
+            exclude_prefixes=c[DailyTaskTrackerSettings].EVENING_EXCLUDE_PREFIXES,
+            base_url=str(c[JiraConnectionSettings].domain).rstrip("/"),
+        )
+    )
+
     container[DailyTaskTrackerJob] = Singleton(
         lambda c: DailyTaskTrackerJob(
             send_daily_task_reminders_use_case=c[SendDailyTaskRemindersUseCase],
             settings=c[DailyTaskTrackerSettings],
             scheduler_service=c[SchedulerServiceInterface],
+            send_evening_summary_use_case=c[SendEveningWorklogSummaryUseCase],
         )
     )

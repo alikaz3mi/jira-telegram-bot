@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from abc import ABC
 from abc import abstractmethod
+from datetime import date
 from typing import Any
 from typing import Dict
 from typing import List
@@ -723,6 +724,26 @@ class TaskManagerRepositoryInterface(ABC):
 
         Returns:
             List of WorklogSlice objects
+        """
+        pass
+
+    @abstractmethod
+    async def get_user_worklogs_for_day(
+        self,
+        jira_username: str,
+        day: date,
+        timezone: str = "Asia/Tehran",
+    ) -> List:
+        """Get the worklogs one person registered for a calendar day.
+
+        Args:
+            jira_username: The person's Jira username
+            day: The day the work was started, in ``timezone``
+            timezone: The timezone that decides which day a worklog belongs to
+
+        Returns:
+            List of UserWorklog objects. Raises when Jira cannot be queried,
+            so a failure is never mistaken for a day with nothing logged.
         """
         pass
 

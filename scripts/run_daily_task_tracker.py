@@ -9,16 +9,20 @@ This script runs the daily task tracker as a scheduled service that:
 - Sends notifications in Persian
 
 Usage:
-    python run_daily_task_tracker.py [--once]
+    python run_daily_task_tracker.py [--once] [--evening]
 
 Arguments:
     --once: Run once and exit (for testing)
+    --evening: With --once, run the end-of-day worklog summary instead
 
 Environment Variables:
     DAILY_TASK_TRACKER_ENABLED: Enable/disable tracker (default: true)
     DAILY_TASK_TRACKER_CRON_SCHEDULE: Cron schedule (default: "0 9 * * *")
     DAILY_TASK_TRACKER_TIMEZONE: Timezone (default: "Asia/Tehran")
-    DAILY_TASK_TRACKER_EXCLUDE_WEEKENDS: Skip weekends (default: true)
+    DAILY_TASK_TRACKER_EXCLUDE_WEEKENDS: Skip Fridays (default: true)
+    DAILY_TASK_TRACKER_EVENING_ENABLED: Send the end-of-day summary (default: true)
+    DAILY_TASK_TRACKER_EVENING_CRON_SCHEDULE: Its schedule (default: "0 16 * * *")
+    DAILY_TASK_TRACKER_WORKDAY_HOURS: Hours in a full day (default: 8)
     DAILY_TASK_TRACKER_EXCLUDE_HOLIDAYS: Skip holidays (default: true)
 """
 from __future__ import annotations
@@ -42,6 +46,12 @@ async def main():
         help="Run once and exit (for testing)",
     )
     
+    parser.add_argument(
+        "--evening",
+        action="store_true",
+        help="With --once, run the end-of-day worklog summary",
+    )
+
     args = parser.parse_args()
     
     try:
@@ -55,7 +65,7 @@ async def main():
         
         if args.once:
             LOGGER.info("Running daily task tracker once")
-            await job.run_once()
+            await job.run_once(evening=args.evening)
             LOGGER.info("Daily task tracker run complete")
         else:
             LOGGER.info("Starting daily task tracker service")

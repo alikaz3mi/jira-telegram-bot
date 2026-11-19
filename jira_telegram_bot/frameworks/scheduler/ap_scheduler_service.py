@@ -95,6 +95,39 @@ class APSchedulerService(SchedulerServiceInterface):
             LOGGER.error(f"Failed to schedule daily job '{job_name}': {e}")
             raise
 
+    async def schedule_cron_job(
+        self,
+        job_func: Callable,
+        cron_expression: str,
+        job_name: str,
+        timezone: str = "UTC",
+    ) -> None:
+        """Schedule a job from a five-field cron expression.
+
+        Args:
+            job_func: The function to execute.
+            cron_expression: Standard cron expression, e.g. "0 16 * * *".
+            job_name: Unique name for the job.
+            timezone: Timezone the expression is read in.
+        """
+        try:
+            from apscheduler.triggers.cron import CronTrigger
+
+            self._scheduler.add_job(
+                job_func,
+                CronTrigger.from_crontab(cron_expression, timezone=timezone),
+                id=job_name,
+                replace_existing=True,
+            )
+
+            LOGGER.info(
+                f"Scheduled cron job '{job_name}': {cron_expression} ({timezone})"
+            )
+
+        except Exception as e:
+            LOGGER.error(f"Failed to schedule cron job '{job_name}': {e}")
+            raise
+
     async def start_scheduler(self) -> None:
         """Start the scheduler service."""
         if not self._is_running:

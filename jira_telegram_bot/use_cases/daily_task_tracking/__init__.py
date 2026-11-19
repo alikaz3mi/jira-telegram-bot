@@ -36,8 +36,12 @@ from jira_telegram_bot.use_cases.daily_task_tracking.answer_task_question_use_ca
 from jira_telegram_bot.use_cases.daily_task_tracking.cached_user_tasks import (
     CachedUserTasksUseCase,
 )
+from jira_telegram_bot.use_cases.daily_task_tracking.send_evening_worklog_summary_use_case import (
+    SendEveningWorklogSummaryUseCase,
+)
 
 __all__ = [
+    "SendEveningWorklogSummaryUseCase",
     "GetUserDailyTasksUseCase",
     "ValidateWorklogUseCase",
     "DetectStatusRegressionUseCase",

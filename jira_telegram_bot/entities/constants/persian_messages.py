@@ -203,3 +203,23 @@ WORKLOG_KEY_NOT_YOURS = (
     "«{issue_key}» بین تسک‌های باز شما نیست. "
     "اگر مطمئنید، اول آن را در جیرا به خودتان اختصاص دهید."
 )
+
+# ── end-of-day summary of what Jira already holds ───
+EVENING_SUMMARY_HEADER = "🌆 <b>خلاصه ساعت‌های ثبت‌شده امروز</b> ({date})\n\n"
+EVENING_SUMMARY_NOTHING = "تا الان هیچ ساعتی برای امروز در Jira ثبت نشده است.\n"
+EVENING_SUMMARY_LINE = "• {issue}{title}: {hours} ساعت ({source})\n"
+EVENING_SOURCE_GIT = "git"
+EVENING_SOURCE_MANUAL = "دستی"
+EVENING_SOURCE_BOTH = "git و دستی"
+EVENING_SUMMARY_TOTALS = (
+    "\nمجموع: <b>{total}</b> ساعت از {target} ساعت\n"
+    "🤖 ثبت‌شده از روی commitها: {git} ساعت\n"
+    "✍️ ثبت دستی: {manual} ساعت\n"
+)
+EVENING_SUMMARY_MISSING = "\n⏳ حدود <b>{missing}</b> ساعت از روز کاری ثبت نشده است.\n"
+EVENING_SUMMARY_COMPLETE = "\n✅ ساعت‌های امروز کامل است.\n"
+EVENING_SUMMARY_INVITE = (
+    "\nبرای ثبت بقیه کارها همین‌جا بنویسید یا ویس بفرستید، "
+    "مثلاً «۲ ساعت جلسه روی PARSCHAT-123». "
+    "ساعت‌های git تخمینی‌اند، پس فقط کارهایی را بگویید که ثبت نشده‌اند."
+)

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from typing import Dict, List, Optional, Union, Any
-from datetime import datetime
+from datetime import date, datetime
 
 from jira_telegram_bot import LOGGER
 from jira_telegram_bot.use_cases.interfaces.task_manager_repository_interface import (
@@ -133,3 +133,12 @@ class MockJiraRepository(TaskManagerRepositoryInterface):
             return True
         LOGGER.warning(f"Mock task {task_key} not found for assignment")
         return False
+
+    async def get_user_worklogs_for_day(
+        self,
+        jira_username: str,
+        day: date,
+        timezone: str = "Asia/Tehran",
+    ) -> List:
+        """The mock holds no worklogs."""
+        return []
