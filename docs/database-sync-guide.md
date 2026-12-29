@@ -59,62 +59,10 @@ SYNC_FULL_SYNC=true
 
 You have **three options** for keeping data current:
 
-### Option 1: Jira Webhooks (Real-time) ⭐ **RECOMMENDED**
+### Option 1: Jira Webhooks
 
-**Pros:**
-- Real-time updates (instant)
-- No resource overhead
-- Most accurate
-
-**Cons:**
-- Requires Jira webhook configuration
-- Only captures changes, not new issues from other sources
-
-**Setup:**
-
-1. **Verify webhook handler is running:**
-   ```bash
-   docker ps | grep ticketing_bot
-   ```
-   Should show `ticketing_bot` container running on port 2315.
-
-2. **Update webhook handler** to use `SyncJiraIssueUseCase`:
-   
-   The webhook already exists but needs to call the sync use case. Update `./jira_telegram_bot/use_cases/handle_jira_webhook_usecase.py`:
-
-   ```python
-   from jira_telegram_bot.use_cases.sync_jira_issue_use_case import SyncJiraIssueUseCase
-   
-   class HandleJiraWebhookUseCase:
-       def __init__(
-           self,
-           # ... existing dependencies
-           sync_use_case: SyncJiraIssueUseCase,
-       ):
-           # ... existing code
-           self._sync_use_case = sync_use_case
-       
-       async def process_event(self, event: dict):
-           # ... existing code
-           
-           # Add this after processing:
-           if issue_key:
-               await self._sync_use_case.sync_issue_from_webhook(
-                   issue_key=issue_key,
-                   event_type=event.get('webhookEvent', 'issue_updated')
-               )
-   ```
-
-3. **Configure Jira webhook:**
-   - Go to Jira → Settings → System → Webhooks
-   - URL: `https://your-domain.com/webhook/jira`
-   - Events: Issue Created, Updated, Deleted, Commented
-   - JQL Filter (optional): `project IN (PROJECT1, PROJECT2)` (use your project keys)
-
-4. **Restart the service:**
-   ```bash
-   docker restart ticketing_bot
-   ```
+Not available: nothing connects the `/webhook/jira` endpoint to `SyncJiraIssueUseCase`.
+Use Option 2.
 
 ---
 
@@ -166,9 +114,8 @@ You have **three options** for keeping data current:
 
 For the best balance of real-time data and resource usage:
 
-1. **Use Option 1 (Webhooks)** for real-time critical updates
-2. **Add Option 2 (Scheduled sync)** as a safety net (every 1-2 hours)
-3. **Run Option 3 (Full sync)** weekly to catch any missed updates
+1. **Use Option 2 (Scheduled sync)** every 5-15 minutes
+2. **Run Option 3 (Full sync)** weekly to catch any missed updates
 
 ## Monitoring Sync Status
 
@@ -227,17 +174,6 @@ docker exec jira-telegram-bot-postgres psql -U jira_bot -d jira_telegram_bot -c 
 # Check if sync service can connect
 docker logs jira_sync_service | grep "Created PostgreSQL engine"
 ```
-
-### Webhook Not Working
-1. Check if `ticketing_bot` is running: `docker ps | grep ticketing_bot`
-2. Verify webhook URL is accessible from Jira
-3. Check webhook logs in Jira admin panel
-4. Test webhook manually:
-   ```bash
-   curl -X POST http://localhost:2315/webhook/jira \
-     -H "Content-Type: application/json" \
-     -d '{"webhookEvent":"jira:issue_updated","issue":{"key":"TEST-123"}}'
-   ```
 
 ---
 

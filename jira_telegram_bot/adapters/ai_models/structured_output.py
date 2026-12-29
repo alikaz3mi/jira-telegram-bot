@@ -47,7 +47,7 @@ class StructuredOutputParser(BaseOutputParser):
             lines.append(f"{field}{suffix}{comment}")
         body = "```json\n{\n" + "\n".join(lines) + "\n}\n```"
         if only_json:
-            return body
+            return "Return only a JSON object with these fields, nothing before or after it:\n\n" + body
         return (
             "The output should be a markdown code snippet formatted in the "
             "following schema, including the leading and trailing "

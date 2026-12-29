@@ -43,7 +43,7 @@ class JiraServerRepository(TaskManagerRepositoryInterface):
             # Use API token authentication if password is empty
             self.jira = JIRA(
                 server=f"{self.settings.domain.scheme}://{self.settings.domain.host}",
-                token_auth=self.settings.api_token,
+                token_auth=self.settings.token,
             )
         self.cache = {}
         self.jira_story_point_id = "customfield_10106"

@@ -23,6 +23,9 @@ This documentation is organized by features and infrastructure components to mak
 - **webhook_architecture.md** - Webhook system architecture
 - **webhook_integration.md** - Integration patterns and setup
 
+### 🎫 [Channel Ticketing](features/ticketing/)
+- **README.md** - Channels, commands, two-step resolve, decision routes, setup
+
 ### 📋 [Task Management](features/task-management/)
 - **advanced_task_creation_flow.md** - Advanced task creation workflows
 - **advance_task_creation_flow_drawio.xml** - Task creation flow diagrams

@@ -35,7 +35,7 @@ class OpenAITranscriber(TranscriberInterface):
             openai_settings: Supplies the API token
             settings: Model, timeout and language
         """
-        self._client = AsyncOpenAI(api_key=openai_settings.token)
+        self._client = AsyncOpenAI(api_key=openai_settings.api_key, base_url=openai_settings.base_url)
         self._settings = settings
 
     @property

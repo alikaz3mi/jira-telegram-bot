@@ -11,6 +11,7 @@ This document contains SQL queries for monitoring Jira projects in Grafana.
 - [Work Distribution](#work-distribution)
 - [Team & Capacity](#team--capacity)
 - [Quality Indicators](#quality-indicators)
+- [Telegram Tickets](#telegram-tickets)
 - [Dashboard Layout](#dashboard-layout)
 
 ---
@@ -515,6 +516,83 @@ ORDER BY completion_percentage ASC;
 - Panel Type: Bar gauge (Horizontal)
 - Unit: Percent (0-100)
 - Thresholds: Red <50, Yellow 50-90, Green >90
+
+---
+
+## Telegram Tickets
+
+Tickets carry the label `telegram-issue` plus one label per channel. They need
+no table of their own: `jira_sync_service` already stores labels, root cause and
+status history, as long as `SYNC_PROJECT_KEYS` contains `PARSCHAT`.
+
+### 16. Open and Closed Tickets per Channel
+```sql
+SELECT
+    channel,
+    COUNT(*) FILTER (WHERE t.status NOT IN ('Review', 'Done', 'Cancel')) AS open,
+    COUNT(*) FILTER (WHERE t.status = 'Review') AS waiting_for_poster,
+    COUNT(*) FILTER (WHERE t.status = 'Done') AS done
+FROM jira_tasks_enhanced t
+CROSS JOIN LATERAL unnest(t.labels) AS channel
+WHERE 'telegram-issue' = ANY(t.labels)
+    AND channel IN ('support.parschat', 'social.parschat')
+    AND t.created_at BETWEEN $__timeFrom() AND $__timeTo()
+GROUP BY channel
+ORDER BY channel;
+```
+
+### 17. Ticket Root Causes
+```sql
+SELECT
+    COALESCE(t.root_cause, 'Not selected') AS root_cause,
+    COUNT(*) AS tickets
+FROM jira_tasks_enhanced t
+WHERE 'telegram-issue' = ANY(t.labels)
+    AND t.status IN ('Review', 'Done')
+    AND t.created_at BETWEEN $__timeFrom() AND $__timeTo()
+GROUP BY 1
+ORDER BY tickets DESC;
+```
+
+### 18. Time per Resolve Step
+Median hours from creation to the first Review, and from there to the last Done.
+```sql
+WITH steps AS (
+    SELECT
+        t.key,
+        t.created_at,
+        MIN(h.changed_at) FILTER (WHERE h.to_status = 'Review') AS fixed_at,
+        MAX(h.changed_at) FILTER (WHERE h.to_status = 'Done') AS confirmed_at
+    FROM jira_tasks_enhanced t
+    JOIN jira_status_history h ON h.issue_key = t.key
+    WHERE 'telegram-issue' = ANY(t.labels)
+    GROUP BY t.key, t.created_at
+)
+SELECT
+    DATE_TRUNC('week', created_at) AS time,
+    PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY EXTRACT(EPOCH FROM fixed_at - created_at) / 3600) AS hours_to_fix,
+    PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY EXTRACT(EPOCH FROM confirmed_at - fixed_at) / 3600) AS hours_to_confirm
+FROM steps
+WHERE created_at BETWEEN $__timeFrom() AND $__timeTo()
+GROUP BY time
+ORDER BY time;
+```
+
+### 19. Tickets Reopened by the Poster
+```sql
+SELECT
+    t.assignee,
+    COUNT(DISTINCT t.key) AS fixed,
+    COUNT(DISTINCT t.key) FILTER (
+        WHERE h.from_status IN ('Review', 'Done') AND h.to_status IN ('To Do', 'In Progress', 'Backlog')
+    ) AS reopened
+FROM jira_tasks_enhanced t
+JOIN jira_status_history h ON h.issue_key = t.key
+WHERE 'telegram-issue' = ANY(t.labels)
+    AND t.created_at BETWEEN $__timeFrom() AND $__timeTo()
+GROUP BY t.assignee
+ORDER BY reopened DESC;
+```
 
 ---
 

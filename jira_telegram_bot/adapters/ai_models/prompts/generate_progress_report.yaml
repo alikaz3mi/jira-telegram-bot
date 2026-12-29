@@ -4,7 +4,7 @@ version: "2025-06-27"
 language: en
 author: progress_report_assistant
 temperature: 0.3
-model_hint: "gpt-4o-mini"
+model_hint: "gpt-6-luna"
 model_engine: "openai"
 description: >
   Generate structured progress reports from team member input (speech or text)

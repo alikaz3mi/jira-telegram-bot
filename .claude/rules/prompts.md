@@ -11,8 +11,7 @@ prompt text lives in Python.
 `id`, `version`, `language`, `temperature`, `model_hint`, `model_engine`,
 `description`, `prompt`, `schemas`, `input_variables`.
 
-- `model_hint` picks the model per prompt: `gpt-4.1-nano` for classification,
-  `gpt-4o-mini` for parsing and answering. Never hardcode a model in Python.
+- `model_hint` picks the model per prompt: `gpt-6-luna`. Never hardcode a model in Python.
 - `temperature` is `0.0` for classification. Routing must be reproducible.
 - Every `{placeholder}` in `prompt` appears in `input_variables`. A mismatch
   raises at call time, not at load — the failure surfaces in production.

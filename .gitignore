@@ -25,3 +25,7 @@ bulk_task.py
 
 # Migration artifacts
 scripts/jira_project_migration/migration_results.json
+
+# Ticket store of the ticketing service
+data/ticketing/
+data/storage/*.json.bak*

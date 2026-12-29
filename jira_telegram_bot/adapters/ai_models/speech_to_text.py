@@ -17,13 +17,13 @@ from jira_telegram_bot.settings.openai_settings import OpenAISettings
 
 
 class SpeechProcessor(SpeechProcessorInterface):
-    """Adapter for speech processing using OpenAI's GPT-4o model."""
+    """Adapter for speech processing using OpenAI's models."""
 
     def __init__(self, settings: OpenAISettings):
         # TODO: remove openai and add to agents
-        self.api_key = settings.token
-        self.client = AsyncOpenAI(api_key=self.api_key)
-        self.model = "gpt-4o-transcribe" 
+        self.api_key = settings.api_key
+        self.client = AsyncOpenAI(api_key=self.api_key, base_url=settings.base_url)
+        self.model = "whisper-1"
 
     async def convert_audio_format(
         self,
@@ -186,7 +186,7 @@ class SpeechProcessor(SpeechProcessorInterface):
                 LOGGER.warning(f"Failed to clean up audio files: {e}")
 
     async def translate_to_english(self, text: str) -> str:
-        """Translate Persian text to English using GPT-4o.
+        """Translate Persian text to English.
 
         Parameters
         ----------
@@ -207,7 +207,7 @@ class SpeechProcessor(SpeechProcessorInterface):
 
         try:
             response = await self.client.chat.completions.create(
-                model="gpt-4o-mini",
+                model="gpt-6-luna",
                 messages=[
                     {
                         "role": "system",
@@ -220,7 +220,7 @@ class SpeechProcessor(SpeechProcessorInterface):
                     },
                     {"role": "user", "content": text},
                 ],
-                temperature=0.3,
+                reasoning_effort="none",
             )
             return response.choices[0].message.content
         except Exception as e:

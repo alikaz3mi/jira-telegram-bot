@@ -4,7 +4,7 @@ version: "2025-05-14"
 language: fa
 author: board_summary_assistant
 temperature: 0.3
-model_hint: "o3-mini"
+model_hint: "gpt-6-luna"
 model_engine: "openai"
 description: >
   Summarize a Jira board's tasks grouped by components and epics.
@@ -18,7 +18,11 @@ prompt: |
   Component (دپارتمان، در صورت وجود)
   Epic (اپیک، در صورت وجود)
   Release Version (نسخه انتشار، در صورت وجود)
-  ورودی شما در قالب متغیری با نام {{ grouped_tasks }} ارائه می‌شود که حاوی کلیهٔ وظایف و جزئیات آن‌هاست.
+
+  فهرست وظایف:
+  ---
+  {grouped_tasks}
+  ---
 
   لطفاً خروجی نهایی را به زبان فارسی آماده کنید تا در تلگرام قابل خواندن و جذاب باشد. دستورالعمل‌ها به شکل زیر است:
 
@@ -84,6 +88,8 @@ prompt: |
 
   ✅ نتیجه‌گیری کلی:
   [چکیده‌ای از همکاری بین گروه‌ها و دستاورد نهایی] 
+
+  {format_instructions}
 
 # ── response schema ──────────────────────────────────────────
 schemas:

@@ -27,9 +27,8 @@ class TestWebhookEndpoints(unittest.TestCase):
         mock_telegram_webhook_use_case.process_update.return_value = {"status": "success"}
 
         # Add mock endpoints with the mock use cases
-        from jira_telegram_bot.frameworks.api.endpoints import JiraWebhookEndpoint, TelegramWebhookEndpoint
+        from jira_telegram_bot.frameworks.api.endpoints import JiraWebhookEndpoint
         mock_jira_endpoint = unittest.mock.MagicMock(spec=JiraWebhookEndpoint)
-        mock_telegram_endpoint = unittest.mock.MagicMock(spec=TelegramWebhookEndpoint)
 
         # Patch the dependency injection to use our mocks
         cls.container_patcher = patch.object(

@@ -4,7 +4,7 @@ version: "2026-09-07"
 language: multi
 author: ai_agent_system
 temperature: 0.0
-model_hint: "gpt-4.1-nano"
+model_hint: "gpt-6-luna"
 model_engine: "openai"
 description: >
   Decide what a team member's free-text Telegram message is asking for, so the

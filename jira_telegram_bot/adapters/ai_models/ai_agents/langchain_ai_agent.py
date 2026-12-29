@@ -15,6 +15,10 @@ from jira_telegram_bot.use_cases.interfaces.ai_service_interface import (
 )
 from jira_telegram_bot.use_cases.interfaces.llm_model_interface import LLMModelInterface
 
+# gpt-4o-mini took a sample of the format as an order to use it; gpt-6-luna
+# answers in prose unless the format is enforced.
+JSON_MODE = {"type": "json_object"}
+
 
 class LangChainAiService(AIServiceProtocol):
     def __init__(self, model_registry: LLMModelInterface):
@@ -34,6 +38,8 @@ class LangChainAiService(AIServiceProtocol):
             input_variables=prompt.input_variables,
             partial_variables={"format_instructions": parser.get_format_instructions(only_json=True)},
         )
+        if prompt.ai_model_engine == "openai":
+            model = model.bind(response_format=JSON_MODE)
         chain = self.create_chain(cleanse_llm_text, model, parser, tmpl)
         return await chain.with_config(
             configurable={"llm_temperature": prompt.temperature},

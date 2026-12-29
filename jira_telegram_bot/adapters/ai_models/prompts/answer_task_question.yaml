@@ -4,7 +4,7 @@ version: "2026-08-25"
 language: multi
 author: ai_agent_system
 temperature: 0.1
-model_hint: "gpt-4o-mini"
+model_hint: "gpt-6-luna"
 model_engine: "openai"
 description: >
   Answer a team member's question about their own Jira tasks, honouring any

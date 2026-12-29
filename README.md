@@ -108,7 +108,7 @@ cp sample.env .env
 
 ```env
 TELEGRAM_TOKEN=your_bot_token
-TELEGRAM_HOOK_TOKEN=your_webhook_secret
+TELEGRAM_HOOK_TOKEN=token_of_the_ticket_bot
 JIRA_DOMAIN=https://your-jira-instance.com
 JIRA_USERNAME=your_username
 JIRA_PASSWORD=your_api_token
@@ -233,7 +233,12 @@ The bot exposes FastAPI endpoints for Jira webhooks:
 
 - **Issue events** — comment added, status changed, assignee updated
 - **Sprint events** — sprint closed triggers team evaluation
-- **Channel posts** — Telegram channel messages auto-create Jira tickets
+
+### Channel Ticketing
+
+Posts in configured Telegram channels become Jira issues, are discussed in the
+channel's group and are closed in two steps. See
+[docs/features/ticketing](docs/features/ticketing/README.md).
 
 ---
 

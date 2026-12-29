@@ -7,7 +7,6 @@ from typing import Dict, Any
 from jira_telegram_bot import LOGGER
 from jira_telegram_bot.adapters.controllers.base_webhook_controller import BaseWebhookController
 from jira_telegram_bot.entities.api_schemas import WebhookResponse
-from jira_telegram_bot.use_cases.webhooks import JiraWebhookUseCase
 from jira_telegram_bot.use_cases.metrics.process_jira_event_use_case import ProcessJiraEventUseCase
 from jira_telegram_bot.use_cases.team_evaluation import SprintWebhookHandler
 
@@ -17,19 +16,16 @@ class JiraWebhookController(BaseWebhookController):
     
     def __init__(
         self,
-        jira_webhook_use_case: JiraWebhookUseCase,
         process_jira_event_use_case: ProcessJiraEventUseCase,
         sprint_webhook_handler: SprintWebhookHandler = None
     ):
         """Initialize the Jira webhook controller.
         
         Args:
-            jira_webhook_use_case: Use case for handling Jira webhooks
             process_jira_event_use_case: Use case for processing Jira events into metrics
             sprint_webhook_handler: Handler for sprint-related events (optional)
         """
         super().__init__()
-        self.jira_webhook_use_case = jira_webhook_use_case
         self.process_jira_event_use_case = process_jira_event_use_case
         self.sprint_webhook_handler = sprint_webhook_handler
     
@@ -71,10 +67,6 @@ class JiraWebhookController(BaseWebhookController):
         
         results = []
         
-        # Always process for notifications (if mapping exists)
-        notification_result = await self.jira_webhook_use_case.process_webhook(webhook_data)
-        results.append(f"Notification: {notification_result.message}")
-        
         # Always process for metrics
         metrics_success = await self.process_jira_event_use_case.process_jira_webhook(webhook_data)
         if metrics_success:
@@ -94,13 +86,9 @@ class JiraWebhookController(BaseWebhookController):
         # Combine results
         combined_message = f"Processed {event_type} for {issue_key}. " + " | ".join(results)
         
-        # Return success if at least one processing succeeded
-        if notification_result.status == "success" or metrics_success:
+        if metrics_success:
             return self._create_success_response(combined_message)
-        elif notification_result.status == "ignored":
-            return self._create_ignored_response(combined_message)
-        else:
-            return self._create_error_response(combined_message)
+        return self._create_ignored_response(combined_message)
 
     def _is_sprint_event(self, webhook_data: Dict[str, Any]) -> bool:
         """Check if the webhook is a sprint-related event.

@@ -1,0 +1,47 @@
+# Channels of the ticketing service. After a change:
+#   docker compose run --rm ticketing-bot python3 -m jira_telegram_bot.frameworks.ticketing check
+#   docker compose restart ticketing-bot
+#
+# The discussion group is the one linked to the channel in Telegram, so it is
+# not configured here. The bot must be an admin of both.
+# Channels that share a project each need their own label.
+# Name the weekdays in reminder_cron: APScheduler counts 0 as Monday.
+
+timezone: Asia/Tehran
+source_label: telegram-issue   # Jira labels cannot contain spaces
+
+# Technical team, for assigning tickets by itself:
+# - the first of them to answer under an unassigned ticket gets it;
+# - a ticket goes to the one who is mentioned, by @username or by a name below.
+# A name may belong to one person only, so shared first names are left out.
+team:
+  a_kazemi: [علی کاظمی, کاظمی]
+  m_Mousavi: [مهدی موسوی, موسوی]
+  m.esalati: [مرصاد اصالتی, اصالتی, مرصاد]
+  z_lotfian: [زهرا لطفیان, لطفیان]
+  a_bahrami: [آسیه بهرامی, بهرامی]
+  e_taghinezhad: [عرفان تقی‌نژاد, تقی‌نژاد, تقی نژاد]
+  a_janloo: [علی محمودجانلو, محمودجانلو, جانلو]
+  m_saeedi: [مهدی سعیدی, سعیدی]
+
+channels:
+  - name: support.parschat
+    chat_id: -1002309379531
+    project_key: PARSCHAT
+    label: support.parschat
+    reminder_cron: "0 10,16 * * sat,sun,mon,tue,wed"
+    remind_after_hours: 4
+    default_assignee: null
+    fallback_reviewer: null
+    managers: [a_kazemi, m_Mousavi, m.esalati]
+
+  - name: social.parschat
+    enabled: false             # switch on once chat_id is known
+    chat_id: null
+    project_key: PARSCHAT
+    label: social.parschat
+    reminder_cron: "0 10,16 * * sat,sun,mon,tue,wed"
+    remind_after_hours: 4
+    default_assignee: null
+    fallback_reviewer: null
+    managers: [a_kazemi, a_bahrami]

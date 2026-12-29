@@ -223,3 +223,91 @@ EVENING_SUMMARY_INVITE = (
     "مثلاً «۲ ساعت جلسه روی PARSCHAT-123». "
     "ساعت‌های git تخمینی‌اند، پس فقط کارهایی را بگویید که ثبت نشده‌اند."
 )
+
+# Channel tickets: thread messages. Every placeholder is escaped or built as
+# HTML by the caller.
+TICKET_NO_TEXT = "پیام بدون متن"
+TICKET_CREATED = (
+    "🎫 <b>تیکت ثبت شد:</b> {link}\n"
+    "{summary}\n\n"
+    "نوع: {issue_type}\n"
+    "مسئول: {assignee}\n"
+    "تاییدکننده: {reviewer}\n\n"
+    "راهنمای دستورها: /help"
+)
+TICKET_FILES_SKIPPED = "⚠️ این فایل‌ها به جیرا نرسید، لطفا دستی اضافه شود: {files}"
+TICKET_CREATE_FAILED = "⚠️ ثبت این پیام در جیرا بعد از چند تلاش انجام نشد. لطفا دستی ثبت شود."
+TICKET_NOT_READY = "این تیکت هنوز در جیرا ثبت نشده است. چند دقیقه بعد دوباره بنویسید."
+TICKET_UNASSIGNED = "تعیین نشده"
+TICKET_ASSIGNED = "👤 {link} به {assignee} سپرده شد."
+TICKET_ASSIGNED_DIRECT = "📋 تیکت {link} به شما سپرده شد:\n{summary}"
+TICKET_ASSIGN_USAGE = "برای سپردن تیکت، نام کاربری را بعد از دستور بنویسید: <code>/assign @username</code>"
+TICKET_ASSIGN_UNKNOWN = "این کاربر در فهرست اعضا نیست یا نام کاربری جیرا ندارد."
+TICKET_ASK_REASON = "{assignee} علت مشکل {link} چه بود؟ بعد از انتخاب علت، تیکت برای تایید فرستاده می‌شود."
+TICKET_REASON_SET = "علت ثبت شد: <b>{reason}</b>"
+TICKET_REASON_INVALID = "این گزینه دیگر در جیرا وجود ندارد. دوباره /fixed را بفرستید."
+TICKET_REASON_NEEDED = "تا وقتی مسئول علت مشکل را انتخاب نکند، تیکت بسته نمی‌شود."
+TICKET_IN_REVIEW = (
+    "🔍 {link} از نظر مسئول رفع شده است.\n"
+    "{reviewer} لطفا بررسی کنید. اگر درست شده /resolve و اگر هنوز مشکل دارد /reopen را بفرستید."
+)
+TICKET_RESOLVED = "✅ {link} با تایید تاییدکننده بسته شد."
+TICKET_RESOLVED_BY_MODEL = (
+    "✅ {link} بر اساس پیام تاییدکننده در همین گفتگو بسته شد. اگر اشتباه است /reopen را بفرستید."
+)
+TICKET_REOPENED = "↩️ {link} دوباره باز شد. {assignee}"
+TICKET_NOT_IN_REVIEW = "این تیکت هنوز در مرحله تایید نیست. اول مسئول باید /fixed را بفرستد."
+TICKET_ALREADY_REVIEW = "این تیکت منتظر تایید است."
+TICKET_ALREADY_CLOSED = "این تیکت بسته شده است."
+TICKET_ALREADY_OPEN = "این تیکت باز است."
+TICKET_ONLY_ASSIGNEE = "فقط مسئول تیکت می‌تواند این کار را انجام دهد. مسئول: {assignee}"
+TICKET_ONLY_REVIEWER = "فقط تاییدکننده تیکت می‌تواند این کار را انجام دهد. تاییدکننده: {reviewer}"
+TICKET_ONLY_MEMBERS = "برای این دستور باید با حساب شخصی خودتان پیام بدهید و در فهرست اعضا باشید."
+TICKET_NO_ASSIGNEE = "این تیکت مسئول ندارد. اول با /assign مسئول را تعیین کنید."
+TICKET_JIRA_FAILED = "⚠️ جیرا این تغییر را نپذیرفت و وضعیت تیکت عوض نشد."
+TICKET_STATUS = (
+    "🎫 {link}\n{summary}\n\n"
+    "وضعیت: {status}\n"
+    "مسئول: {assignee}\n"
+    "تاییدکننده: {reviewer}\n"
+    "سررسید: {due_date}\n"
+    "علت: {reason}"
+)
+TICKET_STATUS_CHANGED = "📊 وضعیت {link} در جیرا از <b>{old}</b> به <b>{new}</b> تغییر کرد."
+TICKET_DUE_CHANGED = "📅 سررسید {link}: {due_date}"
+TICKET_COMMENT = "💬 {author} در جیرا نوشت:\n\n{text}"
+TICKET_COMMENT_DIRECT = "💬 {author} روی {link} نوشت:\n\n{text}"
+TICKET_OPEN_LIST = "🎫 <b>تیکت‌های باز: {count}</b>"
+TICKET_OPEN_NONE = "تیکت بازی وجود ندارد."
+TICKET_REMINDER = "⏰ <b>{count} تیکت هنوز باز است</b>"
+TICKET_REMINDER_NEEDS_OWNER = "بدون مسئول، {managers}"
+TICKET_REMINDER_NO_ONE = "بدون مسئول"
+TICKET_REMINDER_LINE = "• {link} {summary} ({waiting}، {age})"
+TICKET_REMINDER_MORE = "و {count} تیکت دیگر. فهرست کامل: /open"
+TICKET_REMINDER_FAILED = "⚠️ {count} پیام در جیرا ثبت نشده است."
+TICKET_WAITING_OWNER = "منتظر تعیین مسئول"
+TICKET_WAITING_FIX = "منتظر رفع"
+TICKET_WAITING_REASON = "منتظر انتخاب علت"
+TICKET_WAITING_REVIEW = "منتظر تایید"
+TICKET_AGE_DAYS = "{count} روز"
+TICKET_AGE_HOURS = "{count} ساعت"
+TICKET_HELP = (
+    "<b>دستورها را زیر همان تیکت بنویسید:</b>\n"
+    "/status وضعیت تیکت\n"
+    "/assign @username سپردن تیکت، بدون نام یعنی خودم\n"
+    "/fixed مشکل رفع شد، فقط مسئول\n"
+    "/resolve تایید و بستن تیکت، فقط تاییدکننده\n"
+    "/reopen هنوز مشکل دارد\n"
+    "/open فهرست تیکت‌های باز این گروه"
+)
+
+# The menu Telegram shows when somebody types a slash in a ticket group.
+TICKET_MENU = (
+    ("status", "وضعیت تیکت"),
+    ("assign", "سپردن تیکت، بدون نام یعنی خودم"),
+    ("fixed", "مشکل رفع شد (مسئول)"),
+    ("resolve", "تایید و بستن تیکت (تاییدکننده)"),
+    ("reopen", "هنوز مشکل دارد"),
+    ("open", "فهرست تیکت‌های باز"),
+    ("help", "راهنما"),
+)

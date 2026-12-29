@@ -119,28 +119,6 @@ class NotificationGateway(NotificationGatewayInterface):
             return None
 
 
-def send_telegram_message(
-    chat_id: int,
-    text: str,
-    reply_message_id: Optional[int] = None,
-    parse_mode: str = "Markdown",
-    token: str = None,
-):
-    """Send a message to a Telegram chat."""
-    url = f"https://api.telegram.org/bot{token}/sendMessage"
-    payload = {"chat_id": chat_id, "text": text}
-    # Only add parse_mode if it's not None
-    if parse_mode:
-        payload["parse_mode"] = parse_mode
-    if reply_message_id:
-        payload["reply_parameters"] = {"message_id": reply_message_id}
-    resp = requests.post(url, json=payload)
-    if resp.status_code != 200:
-        LOGGER.error(
-            f"Failed to send Telegram message to chat_id={chat_id}: {resp.text}",
-        )
-
-
 async def fetch_and_store_media(
     media: Any,
     session: aiohttp.ClientSession,
@@ -175,4 +153,3 @@ async def fetch_and_store_media(
             f"Error fetching media {filename}: {str(e)}. Skipping attachment.",
         )
         # Don't re-raise - we want to continue creating the ticket even if media fails
-

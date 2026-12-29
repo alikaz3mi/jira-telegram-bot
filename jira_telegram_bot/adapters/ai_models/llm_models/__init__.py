@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import re
+
 from langchain_core.runnables import ConfigurableField
 from langchain_google_genai import ChatGoogleGenerativeAI
 from langchain_openai import ChatOpenAI
@@ -9,6 +11,9 @@ from jira_telegram_bot.settings.openai_settings import OpenAISettings
 from jira_telegram_bot.use_cases.interfaces.llm_model_interface import (
     LLMModelInterface,
 )
+
+REASONING_MODELS = re.compile(r"(?:o\d|gpt-(?:[5-9]|\d{2}))")
+EFFORT_NONE_MODELS = re.compile(r"gpt-6")
 
 
 class LLMModels(LLMModelInterface):
@@ -60,10 +65,31 @@ class LLMModels(LLMModelInterface):
             raise Exception(f"Unable to register embedding model. {e}")
 
     def register_openai_model(self, model_name: str):
+        """Create an OpenAI chat model.
+
+        Reasoning models refuse a temperature, so theirs is not configurable
+        and the value in the prompt file is ignored. GPT-6 answers without
+        reasoning, which is as quick and cheap as the gpt-4o-mini it replaced.
+
+        Args:
+            model_name: OpenAI model id.
+
+        Returns:
+            The chat model.
+        """
+        if REASONING_MODELS.match(model_name):
+            effort = "none" if EFFORT_NONE_MODELS.match(model_name) else None
+            return ChatOpenAI(
+                model=model_name,
+                api_key=self.openai_settings.api_key,
+                base_url=self.openai_settings.base_url,
+                reasoning_effort=effort,
+            )
         # TODO: create models by the number of tokens
         return ChatOpenAI(
             model=model_name,
-            api_key=self.openai_settings.token,
+            api_key=self.openai_settings.api_key,
+            base_url=self.openai_settings.base_url,
         ).configurable_fields(
             temperature=ConfigurableField(
                 id="llm_temperature",

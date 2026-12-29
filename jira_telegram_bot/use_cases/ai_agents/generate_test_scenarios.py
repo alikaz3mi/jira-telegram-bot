@@ -99,7 +99,7 @@ class GenerateTestScenariosUseCase(BaseAIAgentUseCase):
                     "epic_name": input_data.epic_name,
                     "departments": input_data.related_departments,
                     "total_scenarios": len(test_scenarios),
-                    "ai_model": "4o-mini",
+                    "ai_model": "gpt-6-luna",
                     "prompt_version": prompt_version,
                 }
             )

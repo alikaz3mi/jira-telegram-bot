@@ -29,6 +29,7 @@ class OpenAIEmbeddingService:
         api_key: str,
         settings: EmbeddingSettings = None,
         cache_path: Path = None,
+        base_url: str = None,
     ):
         """Initialize the service.
 
@@ -37,9 +38,10 @@ class OpenAIEmbeddingService:
             settings: Model, vector size and thresholds
             cache_path: Where vectors are cached; defaults under the data
                 directory beside the other file-backed state
+            base_url: Provider address; OpenAI itself by default
         """
         self.settings = settings or EmbeddingSettings()
-        self.client = AsyncOpenAI(api_key=api_key)
+        self.client = AsyncOpenAI(api_key=api_key, base_url=base_url)
         self._path = cache_path or (DEFAULT_PATH / "data" / "embedding_cache.json")
         self._cache: Dict[str, List[float]] = {}
         self._load()

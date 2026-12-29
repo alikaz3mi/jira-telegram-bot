@@ -4,7 +4,7 @@ version: "2026-09-07"
 language: multi
 author: ai_agent_system
 temperature: 0.0
-model_hint: "gpt-4o-mini"
+model_hint: "gpt-6-luna"
 model_engine: "openai"
 description: >
   Split a free-text daily work report (Persian, English, or mixed) into the

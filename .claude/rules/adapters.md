@@ -35,5 +35,5 @@ import from `entities` and `use_cases`, never from `frameworks`.
   uses live in `adapters/ai_models/structured_output.py`.
 - Chains are built as `prompt | llm | parser`. `LLMChain` no longer exists.
 - Model choice per prompt lives in the YAML `model_hint`, not in code:
-  `gpt-4.1-nano` for cheap classification, `gpt-4o-mini` for parsing and
-  answering.
+  `gpt-6-luna` for all OpenAI prompts. OpenAI models are reached through
+  GapGPT; clients take `api_key` and `base_url` from `OpenAISettings`.

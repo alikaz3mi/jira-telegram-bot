@@ -85,7 +85,7 @@ class GenerateAcceptanceCriteriaUseCase(BaseAIAgentUseCase):
                     "task_title": input_data.task_title,
                     "epic_name": input_data.epic_name,
                     "departments": input_data.related_departments,
-                    "ai_model": "gpt-4o-mini",
+                    "ai_model": "gpt-6-luna",
                     "prompt_version": prompt_version,
                 }
             )

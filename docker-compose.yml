@@ -63,14 +63,21 @@ services:
       context: .
       dockerfile: Dockerfile
     container_name: ticketing_bot
+    image: jira_telegram_bot:v3
     volumes:
       - .:/app
+    # Long polling: no port and no public address needed. Only one instance
+    # may run per TELEGRAM_HOOK_TOKEN.
     command: >
-      python3 jira_telegram_bot/frameworks/fast_api/create_ticket.py
+      python3 -m jira_telegram_bot.frameworks.ticketing
     restart: always
-    ports:
-      - "2315:2315"
-
+    environment:
+      - TZ=Asia/Tehran
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
   jira-sync-service: # Sync Jira to PostGres Table every 10 minutes
     build:

@@ -1,0 +1,104 @@
+# Channel ticketing
+
+A post in a configured Telegram channel becomes a Jira issue. Its discussion
+thread and the issue stay in step until the person who posted it confirms the
+fix.
+
+## Flow
+
+1. **Post.** The issue is created in the channel's project with the label
+   `telegram-issue`, the channel's own label and the post's hashtags. Files are
+   attached. The bot answers in the thread with the link.
+   A ticket without an owner goes to the member of `team` in the channel file
+   who is mentioned, or else to the first of them to answer. An @username
+   counts at once. A Persian name, or a mention in a ticket that already has an
+   owner, counts only when Jev agrees that the issue is being handed over,
+   because customers and support staff share surnames with the team.
+2. **Discussion.** Messages in the thread become Jira comments. Comments,
+   status, assignee and due date changed in Jira come back to the thread
+   within a minute.
+3. **Fixed (assignee).** `/fixed` asks the assignee for the root cause, with
+   the options Jira offers on that issue, then moves it to Review. Issue types
+   without the Root Cause field skip the question.
+4. **Confirmed (poster).** `/resolve` moves it to Done. `/reopen` sends it back.
+5. **Schedule.** At each `reminder_cron`, the bot reads Jira, lets the decision
+   model judge the conversation, then sends one reminder per group.
+
+## Commands, written under the ticket
+
+| Command | Who | Effect |
+|---|---|---|
+| `/status` | anyone | Current state |
+| `/assign @user`, `/assign` | team members | Assign to someone, or to yourself |
+| `/fixed` (`/review`) | assignee | Root cause, then Review |
+| `/resolve` (`/done`) | poster | Done |
+| `/reopen` | assignee or poster | Back to To Do |
+| `/open` | anyone | Open tickets of the group |
+| `/help` | anyone | This list |
+
+A channel's `managers` may take either step for somebody who is away. People
+are recognised by their numeric Telegram id in `data/storage/user_config.json`,
+so someone without an id there cannot use the commands that change a ticket.
+
+## Decision model
+
+Jev only picks from options: Bug or Task, which line is the title, and yes or
+no for the two resolve steps. It cannot write text or name an issue.
+
+| Order | Route | Endpoint | Model |
+|---|---|---|---|
+| 1 | GapGPT | `/v1/systemone` | Jev |
+| 2 | OpenRouter | `/api/v1/systemone` | Jev |
+| 3 | OpenAI | `/v1/decisions` | `gpt-6-luna`; OpenAI does not serve Jev |
+
+- Any failure moves on to the next route. If all fail, the ticket is still
+  created, as a Task (or a Bug when tagged `#BUG`) named after its first line.
+- For the first step only the assignee's messages are shown to the model, for
+  the second only the poster's. A ticket moves at 0.85 probability or more.
+- The root cause is always chosen by a person.
+- Emails, phone numbers and password-like words are removed before anything is
+  sent to a provider. In Jira only the passwords are replaced with `[hidden]`;
+  the link in the issue leads to the full post.
+
+## Configuration
+
+Channels: `config/ticketing_channels.yaml`. Environment:
+
+| Variable | Meaning |
+|---|---|
+| `TELEGRAM_HOOK_TOKEN` | The ticket bot; must differ from `TELEGRAM_TOKEN` |
+| `TICKETING_GAPGPT_API_KEY` | First route |
+| `TICKETING_OPENROUTER_API_KEY` | Second route |
+| `TICKETING_OPENAI_API_KEY` | Third route; `OPENAI_TOKEN` is used when unset |
+| `TICKETING_GAPGPT_MODEL`, `TICKETING_OPENROUTER_MODEL` | Model ids, if a provider renames Jev |
+| `TICKETING_DECISION_THRESHOLD` | Default 0.85 |
+
+### Adding a channel
+
+1. Link a discussion group to the channel in Telegram.
+2. Make the ticket bot an admin of both. In the group, membership is enough when
+   its privacy mode is off in BotFather.
+3. Post once. The log prints the id of an unconfigured channel.
+4. Add it to the file. Channels sharing a project each need their own label.
+
+## Running
+
+```bash
+docker compose run --rm ticketing-bot python3 -m jira_telegram_bot.frameworks.ticketing check
+docker compose up -d ticketing-bot
+docker compose logs -f ticketing-bot
+```
+
+`check` writes nothing to Telegram or Jira. The service polls Telegram, which
+replaces any webhook set for the token, so an older deployment must be stopped.
+
+## Code
+
+| Ring | Path |
+|---|---|
+| Entities | `entities/ticketing/` |
+| Ports | `use_cases/interfaces/ticketing/` |
+| Use cases | `use_cases/ticketing/` |
+| Adapters | `adapters/ticketing/` |
+| Framework | `frameworks/ticketing/` |
+| State | `data/ticketing/tickets.sqlite3` |

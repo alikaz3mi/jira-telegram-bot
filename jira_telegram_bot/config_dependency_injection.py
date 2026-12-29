@@ -91,7 +91,6 @@ from jira_telegram_bot.adapters.services.xlsx_report_service import XlsxReportSe
 from jira_telegram_bot.adapters.user_config import UserConfig
 from jira_telegram_bot.frameworks.api.endpoints import JiraWebhookEndpoint
 from jira_telegram_bot.frameworks.api.endpoints import MetricsWebhookEndpoint
-from jira_telegram_bot.frameworks.api.endpoints import TelegramWebhookEndpoint
 from jira_telegram_bot.frameworks.api.endpoints.health_check import HealthCheckEndpoint
 from jira_telegram_bot.frameworks.api.endpoints.project_status import (
     ProjectStatusEndpoint,
@@ -119,9 +118,6 @@ from jira_telegram_bot.settings.openai_settings import OpenAISettings
 from jira_telegram_bot.settings.postgre_db_settings import PostgresSettings
 from jira_telegram_bot.settings.synth_pm_settings import SynthPMSettings
 from jira_telegram_bot.settings.telegram_settings import TelegramConnectionSettings
-from jira_telegram_bot.settings.telegram_settings import (
-    TelegramWebhookConnectionSettings,
-)
 from jira_telegram_bot.use_cases.ai_agents.agent_generate_use_story import (
     AgentGenerateUserStory,
 )
@@ -139,20 +135,13 @@ from jira_telegram_bot.use_cases.ai_agents.generate_progress_report_usecase impo
 from jira_telegram_bot.use_cases.ai_agents.generate_test_scenarios import (
     GenerateTestScenariosUseCase,
 )
-from jira_telegram_bot.use_cases.ai_agents.parse_jira_prompt_usecase import (
-    ParseJiraPromptUseCase,
-)
 from jira_telegram_bot.use_cases.ai_agents.story_decomposition import (
     StoryDecompositionUseCase,
 )
-from jira_telegram_bot.use_cases.create_task_usecase import CreateTaskUseCase
 from jira_telegram_bot.use_cases.generate_jira_report_use_case import (
     GenerateJiraReportUseCase,
 )
 from jira_telegram_bot.use_cases.generate_user_story import GenerateUserStoryUseCase
-from jira_telegram_bot.use_cases.handle_jira_webhook_usecase import (
-    HandleJiraWebhookUseCase,
-)
 from jira_telegram_bot.use_cases.sync_jira_issue_use_case import SyncJiraIssueUseCase
 from jira_telegram_bot.use_cases.calculate_actual_dates_use_case import (
     CalculateActualDatesUseCase,
@@ -269,8 +258,6 @@ from jira_telegram_bot.adapters.repositories.task_story_repository import (
 from jira_telegram_bot.use_cases.telegram_commands.get_current_stories import (
     GetCurrentStoriesUseCase,
 )
-from jira_telegram_bot.use_cases.webhooks import JiraWebhookUseCase
-from jira_telegram_bot.use_cases.webhooks import TelegramWebhookUseCase
 from jira_telegram_bot.entities.bugs_synchronization import BugImprovementSyncConfig
 from jira_telegram_bot.entities.story_synchronization import StorySyncConfig
 
@@ -388,9 +375,6 @@ def _configure_settings(container: Container) -> None:
     container[TelegramConnectionSettings] = Singleton(
         lambda: TelegramConnectionSettings(),
     )
-    container[TelegramWebhookConnectionSettings] = Singleton(
-        lambda: TelegramWebhookConnectionSettings(),
-    )
     container[OpenAISettings] = Singleton(lambda: OpenAISettings())
     container[GeminiConnectionSetting] = Singleton(lambda: GeminiConnectionSetting())
     container[GitlabSettings] = Singleton(lambda: GitlabSettings())
@@ -480,7 +464,7 @@ def _configure_services_and_gateways(container: Container) -> None:
 
     # Notification services
     container[NotificationGatewayInterface] = Singleton(
-        lambda c: NotificationGateway(c[TelegramConnectionSettings]),
+        lambda c: NotificationGateway(c[TelegramConnectionSettings].TOKEN),
     )
     container[TelegramNotifierInterface] = Singleton(
         lambda c: TelegramNotifier(
@@ -607,36 +591,6 @@ def _configure_ai_agents_and_models(container: Container) -> None:
 
 def _configure_use_cases(container: Container) -> None:
     """Configure use case implementations."""
-    # Core use cases
-    container[CreateTaskUseCase] = Singleton(
-        lambda c: CreateTaskUseCase(jira_repo=c[TaskManagerRepositoryInterface]),
-    )
-    container[ParseJiraPromptUseCase] = Singleton(
-        lambda c: ParseJiraPromptUseCase(openai_gateway=c[LLMModelInterface]),
-    )
-    container[HandleJiraWebhookUseCase] = Singleton(
-        lambda c: HandleJiraWebhookUseCase(
-            jira_settings=c[JiraConnectionSettings],
-            telegram_gateway=c[NotificationGatewayInterface],
-            jira_repository=c[TaskManagerRepositoryInterface],
-        ),
-    )
-
-    # Webhook use cases
-    container[JiraWebhookUseCase] = Singleton(
-        lambda c: JiraWebhookUseCase(
-            jira_settings=c[JiraConnectionSettings],
-            telegram_gateway=c[NotificationGatewayInterface],
-        ),
-    )
-    container[TelegramWebhookUseCase] = Singleton(
-        lambda c: TelegramWebhookUseCase(
-            create_task_use_case=c[CreateTaskUseCase],
-            parse_prompt_use_case=c[ParseJiraPromptUseCase],
-            task_manager_repository=c[TaskManagerRepositoryInterface],
-        ),
-    )
-
     # User story generation
     container[GenerateUserStoryUseCase] = Singleton(
         lambda c: GenerateUserStoryUseCase(
@@ -763,11 +717,6 @@ def _configure_api_endpoints(container: Container) -> None:
     # Webhook endpoints
     container[JiraWebhookEndpoint] = Singleton(
         lambda c: JiraWebhookEndpoint(jira_webhook_controller=c[JiraWebhookController]),
-    )
-    container[TelegramWebhookEndpoint] = Singleton(
-        lambda c: TelegramWebhookEndpoint(
-            telegram_webhook_use_case=c[TelegramWebhookUseCase],
-        ),
     )
 
     # System endpoints
@@ -903,7 +852,6 @@ def configure_team_evaluation_dependencies(container: Container):
         SprintClosedTeamEvaluationUseCase,
         SprintWebhookHandler,
     )
-    from jira_telegram_bot.use_cases.webhooks import JiraWebhookUseCase
     from jira_telegram_bot.use_cases.metrics.process_jira_event_use_case import (
         ProcessJiraEventUseCase,
     )
@@ -952,7 +900,6 @@ def configure_team_evaluation_dependencies(container: Container):
     # Override JiraWebhookController to include sprint handler
     container[JiraWebhookController] = Singleton(
         lambda c: JiraWebhookController(
-            jira_webhook_use_case=c[JiraWebhookUseCase],
             process_jira_event_use_case=c[ProcessJiraEventUseCase],
             sprint_webhook_handler=c[SprintWebhookHandler],
         ),
@@ -1076,7 +1023,8 @@ def _configure_daily_task_tracking(container: Container):
 
     container[OpenAIEmbeddingService] = Singleton(
         lambda c: OpenAIEmbeddingService(
-            api_key=c[OpenAISettings].token,
+            api_key=c[OpenAISettings].api_key,
+            base_url=c[OpenAISettings].base_url,
             settings=c[EmbeddingSettings],
         )
     )
@@ -1128,7 +1076,7 @@ def _configure_daily_task_tracking(container: Container):
 
     container[TaskAssistantAgent] = Singleton(
         lambda c: TaskAssistantAgent(
-            model=c[LLMModelInterface]["openai", "gpt-4o-mini"],
+            model=c[LLMModelInterface]["openai", "gpt-6-luna"],
             alias_repository=c[EntityAliasRepository],
             get_user_daily_tasks_use_case=c[CachedUserTasksUseCase],
             user_config_repository=c[UserConfigInterface],
