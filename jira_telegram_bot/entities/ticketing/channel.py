@@ -20,6 +20,10 @@ class TicketChannel(BaseModel):
     chat_id: Optional[int] = Field(default=None, description="Telegram channel id, -100 prefix included")
     enabled: bool = Field(default=True, description="A disabled channel is ignored")
     project_key: str = Field(description="Jira project that receives the issues")
+    board_id: Optional[int] = Field(
+        default=None,
+        description="Jira board whose active sprint receives the issues; None leaves them in the backlog",
+    )
     label: Optional[str] = Field(
         default=None,
         description="Label that tells this channel apart; required when the project is shared",

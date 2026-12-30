@@ -146,6 +146,17 @@ class JiraIssueTrackerTest(unittest.IsolatedAsyncioTestCase):
             await self.tracker.set_due_date("P-1", "2027-01-02")
             self.client.issue.return_value.update.assert_called_with(fields=dict.fromkeys(offered, "2027-01-02"))
 
+    async def test_only_the_active_sprint_of_the_board_itself(self) -> None:
+        sprints = [(9, 48, "S-A"), (7, 38, "S-A"), (5, 38, "old")]
+        self.client.sprints.return_value = [
+            SimpleNamespace(id=number, originBoardId=board, name=name) for number, board, name in sprints
+        ]
+        self.assertEqual(await self.tracker.add_to_active_sprint("P-1", 38), "S-A")
+        self.client.sprints.assert_called_once_with(38, state="active", maxResults=False)
+        self.client.add_issues_to_sprint.assert_called_once_with(7, ["P-1"])
+        self.assertIsNone(await self.tracker.add_to_active_sprint("P-1", 39))
+        self.client.add_issues_to_sprint.assert_called_once()
+
     async def test_revise_keeps_what_people_changed(self) -> None:
         def draft(text: str) -> IssueDraft:
             return IssueDraft(

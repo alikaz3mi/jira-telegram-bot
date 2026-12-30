@@ -37,6 +37,7 @@ class Ticket(BaseModel):
     reviewer: Optional[str] = Field(default=None, description="Jira username who confirms the fix")
     due_date: Optional[str] = Field(default=None, description="Due date, YYYY-MM-DD")
     pending_due_date: Optional[str] = Field(default=None, description="Due date Jira has not taken yet")
+    sprint_pending: bool = Field(default=False, description="Whether the issue still has to join the active sprint")
     root_cause: Optional[str] = Field(default=None, description="Reason chosen by the assignee")
     group_id: Optional[int] = Field(default=None, description="Discussion group id")
     thread_id: Optional[int] = Field(default=None, description="Root message of the thread in the group")

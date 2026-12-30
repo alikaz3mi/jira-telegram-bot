@@ -61,6 +61,8 @@ class FakeTracker(IssueTrackerInterface):
         self.rejecting = False
         self.rewritten = False
         self.refuses_dates = False
+        self.sprint = "S-1"
+        self.planned: List[Any] = []
 
     def _write(self) -> None:
         if self.down:
@@ -144,6 +146,12 @@ class FakeTracker(IssueTrackerInterface):
         if self.refuses_dates:
             raise ValueError("400")
         self.change(issue_key, due_date=due_date)
+
+    async def add_to_active_sprint(self, issue_key, board_id):
+        self._write()
+        if self.sprint:
+            self.planned.append((issue_key, board_id, self.sprint))
+        return self.sprint
 
     async def move(self, issue_key, statuses):
         self._write()

@@ -67,6 +67,7 @@ def routing() -> TicketRouting:
                 "project_key": "PARSCHAT",
                 "label": "support.parschat",
                 "managers": ["boss"],
+                "board_id": 38,
             },
             {
                 "name": "social",
@@ -537,6 +538,38 @@ class AutoAssignTest(TicketingFlowTest):
         self.assertIsNone(self.issue.assignee)
         await self.run_schedule()
         self.assertEqual(self.issue.assignee, "dev")
+
+
+class SprintTest(TicketingFlowTest):
+    async def test_new_ticket_joins_the_active_sprint_once(self) -> None:
+        await self.post(BUG_TEXT)
+        await self.bot.sync_job()
+        self.assertEqual(self.tracker.planned, [("PARSCHAT-1", 38, "S-1")])
+
+    async def test_ticket_between_two_sprints_joins_the_next(self) -> None:
+        self.tracker.sprint = None
+        await self.post(BUG_TEXT)
+        await self.bot.sync_job()
+        self.tracker.sprint = "S-2"
+        await self.bot.sync_job()
+        await self.bot.sync_job()
+        self.assertEqual(self.tracker.planned, [("PARSCHAT-1", 38, "S-2")])
+
+    async def test_sprint_trouble_does_not_lose_the_ticket(self) -> None:
+        for error, attempts in ((TrackerUnavailable("504"), 2), (ValueError("400"), 1)):
+            message = 100 + attempts
+            with patch.object(self.tracker, "add_to_active_sprint", new=AsyncMock(side_effect=error)) as add:
+                await self.post(BUG_TEXT, message_id=message)
+                await self.forward(message_id=message, group_message=message)
+                self.assertIn("تیکت ثبت شد", self.last["text"])
+                await self.bot.sync_job()
+                self.assertEqual(add.await_count, attempts)
+            await self.bot.sync_job()
+
+    async def test_channel_without_a_board_uses_the_backlog(self) -> None:
+        await self.post(BUG_TEXT, channel=SOCIAL_CHANNEL)
+        self.assertEqual(len(self.tracker.drafts), 1)
+        self.assertEqual(self.tracker.planned, [])
 
 
 class EstimateTest(TicketingFlowTest):

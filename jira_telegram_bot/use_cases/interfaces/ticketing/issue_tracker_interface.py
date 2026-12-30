@@ -84,6 +84,10 @@ class IssueTrackerInterface(ABC):
         """Set the day (YYYY-MM-DD) an issue should be done, replacing an earlier one."""
 
     @abstractmethod
+    async def add_to_active_sprint(self, issue_key: str, board_id: int) -> Optional[str]:
+        """Add an issue to the sprint a board works on; returns its name, or None when none is active."""
+
+    @abstractmethod
     async def move(self, issue_key: str, statuses: Sequence[str]) -> str:
         """Move an issue to the first reachable of the statuses.
 

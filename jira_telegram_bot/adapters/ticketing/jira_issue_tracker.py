@@ -146,6 +146,21 @@ class JiraIssueTracker(IssueTrackerInterface):
         issue = await self._run(self._jira.issue, issue_key, fields="summary")
         await self._run(issue.update, fields=fields)
 
+    async def add_to_active_sprint(self, issue_key: str, board_id: int) -> Optional[str]:
+        """Add an issue to the active sprint; see the port.
+
+        Boards here have sprints of the same name, and a board also lists
+        those of other boards it shares issues with. Only its own count, by
+        id; of several active ones, the latest.
+        """
+        listed = await self._run(self._jira.sprints, board_id, state="active", maxResults=False)
+        own = [sprint for sprint in listed if sprint.originBoardId == board_id]
+        if not own:
+            return None
+        sprint = max(own, key=lambda candidate: candidate.id)
+        await self._run(self._jira.add_issues_to_sprint, sprint.id, [issue_key])
+        return sprint.name
+
     async def move(self, issue_key: str, statuses: Sequence[str]) -> str:
         """Move an issue; see the port.
 

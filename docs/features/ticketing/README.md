@@ -90,6 +90,12 @@ run. Only the messages that did not arrive are sent again. A private message
 to somebody who never started the bot is not a failure. A run missed because the
 bot was off is made up for when it starts within the hour.
 
+### Sprint
+
+A new ticket joins the active sprint of the channel's `board_id`. Between two
+sprints it waits and joins the next one that starts. This happens once: a
+ticket somebody moves out of the sprint stays out.
+
 ### Replies in the channel
 
 A channel post that replies to the post of a ticket becomes a comment there,

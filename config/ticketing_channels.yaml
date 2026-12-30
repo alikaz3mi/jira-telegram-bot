@@ -29,6 +29,7 @@ channels:
   - name: support.parschat
     chat_id: -1002309379531
     project_key: PARSCHAT
+    board_id: 38    # new tickets join the active sprint of this board
     label: support.parschat
     reminder_cron: "0 9-18 * * sat,sun,mon,tue,wed,thu"
     remind_after_hours: 1
@@ -40,6 +41,7 @@ channels:
   - name: social.parschat
     chat_id: -1005808698671
     project_key: PARSCHAT
+    board_id: 38    # new tickets join the active sprint of this board
     label: social.parschat
     reminder_cron: "0 9-18 * * sat,sun,mon,tue,wed,thu"
     remind_after_hours: 1

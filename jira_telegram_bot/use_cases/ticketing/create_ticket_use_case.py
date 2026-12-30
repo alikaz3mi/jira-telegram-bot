@@ -27,6 +27,7 @@ from jira_telegram_bot.use_cases.ticketing.announce_ticket_use_case import Annou
 from jira_telegram_bot.use_cases.ticketing.auto_assign_use_case import AutoAssignUseCase
 from jira_telegram_bot.use_cases.ticketing.describe_post_use_case import DescribePostUseCase
 from jira_telegram_bot.use_cases.ticketing.issue_draft import build_draft
+from jira_telegram_bot.use_cases.ticketing.plan_ticket_use_case import PlanTicketUseCase
 from jira_telegram_bot.use_cases.ticketing.ticket_locks import TicketLocks
 from jira_telegram_bot.use_cases.ticketing.ticket_thread import TicketThread
 
@@ -46,6 +47,7 @@ class CreateTicketUseCase:
         people: PeopleDirectoryInterface,
         describe: DescribePostUseCase,
         announce: AnnounceTicketUseCase,
+        plan: PlanTicketUseCase,
         thread: TicketThread,
         auto_assign: AutoAssignUseCase,
         locks: TicketLocks,
@@ -60,6 +62,7 @@ class CreateTicketUseCase:
             people: Team members.
             describe: Names the issue.
             announce: Tells the thread.
+            plan: Puts the issue in the active sprint.
             thread: Thread writer.
             auto_assign: Gives the ticket to whoever the post mentions.
             locks: One lock per ticket.
@@ -71,6 +74,7 @@ class CreateTicketUseCase:
         self._people = people
         self._describe = describe
         self._announce = announce
+        self._plan = plan
         self._thread = thread
         self._auto_assign = auto_assign
         self._locks = locks
@@ -138,6 +142,7 @@ class CreateTicketUseCase:
             ticket = self._opened(ticket, issue)
             LOGGER.info(f"{channel.name}: post {ticket.post.post_id} became {issue.key}")
             ticket = await self._announce.execute(ticket)
+            ticket = await self._plan.execute(ticket)
             skipped = await self._attach_files(ticket, issue.key)
             if skipped:
                 await self._thread.say(ticket, fa.TICKET_FILES_SKIPPED.format(files=escape("، ".join(skipped))))
@@ -174,6 +179,7 @@ class CreateTicketUseCase:
             stage=TicketStage.OPEN,
             assignee=issue.assignee,
             due_date=issue.due_date,
+            sprint_pending=True,
         )
 
     async def _failed(self, ticket: Ticket, error: Exception) -> Ticket:
