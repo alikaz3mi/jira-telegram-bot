@@ -6,7 +6,9 @@ import asyncio
 from typing import AsyncIterator
 
 import httpx
+from telegram.request import HTTPXRequest
 
+TELEGRAM_TIMEOUTS = {"connect_timeout": 20, "read_timeout": 30, "write_timeout": 30, "pool_timeout": 20}
 PIECE_BYTES = 1000
 PAUSE_SECONDS = 0.05
 MAX_PACED_BYTES = 100_000
@@ -51,3 +53,12 @@ class PacedTransport(httpx.AsyncHTTPTransport):
         if PIECE_BYTES < int(request.headers.get("Content-Length", 0)) <= MAX_PACED_BYTES:
             request.stream = PacedBody(await request.aread())
         return await super().handle_async_request(request)
+
+
+def telegram_request() -> HTTPXRequest:
+    """Create the connection a bot sends through.
+
+    Returns:
+        A request object for ``Bot`` or ``Application.builder().request()``.
+    """
+    return HTTPXRequest(**TELEGRAM_TIMEOUTS, httpx_kwargs={"transport": PacedTransport()})

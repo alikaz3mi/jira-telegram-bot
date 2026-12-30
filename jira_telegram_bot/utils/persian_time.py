@@ -42,7 +42,8 @@ _CLOCK = re.compile(
 )
 _WEEKDAY = re.compile(r"(?<!\w)(?:(یک|دو|سه|چهار|پنج) ?)?شنبه(?!\w)|(?<!\w)جمعه(?!\w)")
 _DATE = re.compile(rf"(?<!\w)(\d{{1,2}}) ?({'|'.join(m.translate(_LETTERS) for m in MONTHS)})(?!\w)")
-_DAY = re.compile(r"(?<!\w)(پس ?فردا|فردا|امروز|امشب|اخر هفته)(?!\w)")
+_DAY = re.compile(r"(?<!\w)(پس ?فردا|فردا|امروز|امشب|اخر هفته|اول هفته)(?!\w)")
+_NEXT_WEEK = re.compile(r"(?<!\w)هفته ?(?:ی )?(?:بعد|بعدی|اینده|دیگه|دیگر)(?!\w)")
 _DAY_PART = re.compile(rf"(?<!\w)({_PART}|اخر وقت|پایان روز|اخر روز)(?!\w)")
 
 
@@ -127,13 +128,24 @@ def _day(text: str, now: datetime) -> Optional[datetime]:
             return None
         return now.replace(year=day.year, month=day.month, day=day.day)
     named = _DAY.search(text)
-    if named and named[1] != "اخر هفته":
+    if named and "هفته" not in named[1]:
         return now + timedelta(days={"فردا": 1, "پسفردا": 2}.get(named[1].replace(" ", ""), 0))
     weekday = _WEEKDAY.search(text)
-    if not weekday and not named:
+    next_week = _NEXT_WEEK.search(text)
+    if not weekday and not named and not next_week:
         return None
-    target = 3 if not weekday else 4 if weekday[0] == "جمعه" else _WEEKDAYS[weekday[1] or ""]
+    if weekday:
+        target = 4 if weekday[0] == "جمعه" else _WEEKDAYS[weekday[1] or ""]
+    else:
+        target = 5 if named and named[1] == "اول هفته" else 3
+    if next_week:
+        return now + timedelta(days=7 - _day_of_week(now.weekday()) + _day_of_week(target))
     return now + timedelta(days=(target - now.weekday()) % 7 or (0 if named else 7))
+
+
+def _day_of_week(weekday: int) -> int:
+    """Count a weekday from Saturday, where the week starts here."""
+    return (weekday + 2) % 7
 
 
 def _hour(text: str) -> Optional[Tuple[int, int, bool]]:

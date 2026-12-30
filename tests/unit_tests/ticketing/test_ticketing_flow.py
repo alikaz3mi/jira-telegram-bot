@@ -568,6 +568,53 @@ class EstimateTest(TicketingFlowTest):
         self.assertIn("@Devel", self.last["text"])
         self.assertEqual([number for number, _ in self.messenger.direct], [DEVELOPER])
 
+    async def test_promise_is_the_due_date_in_jira(self) -> None:
+        await self.promise("فردا درست میشه")
+        expected = self.ticket.estimate_at.date().isoformat()
+        self.assertEqual(self.issue.due_date, expected)
+        self.messenger.sent.clear()
+        await self.bot.sync_job()
+        self.assertEqual(self.messenger.sent, [])
+
+    async def test_due_date_waits_while_jira_is_down(self) -> None:
+        await self.open_bug()
+        self.clock = datetime.now(timezone.utc) - timedelta(minutes=5)
+        self.decisions.probability = 0.95
+        self.tracker.down = True
+        await self.write(DEVELOPER, "فردا درست میشه")
+        self.assertIn("زمان تخمینی", self.last["text"])
+        self.tracker.down = False
+        self.decisions.probability = 0
+        await self.bot.sync_job()
+        self.assertEqual(self.issue.due_date, self.ticket.estimate_at.date().isoformat())
+        self.assertIsNone(self.ticket.pending_due_date)
+        self.assertEqual(len(self.issue.comments), 1)
+
+    async def test_refused_due_date_is_reported_once(self) -> None:
+        self.tracker.refuses_dates = True
+        await self.promise()
+        self.assertIn("سررسید را نپذیرفت", self.last["text"])
+        self.messenger.sent.clear()
+        await self.bot.sync_job()
+        self.assertEqual(self.messenger.sent, [])
+        self.assertIsNotNone(self.ticket.estimate_at)
+
+    async def test_promise_is_answered_before_the_comment(self) -> None:
+        await self.open_bug()
+        self.clock = datetime.now(timezone.utc) - timedelta(minutes=5)
+        self.decisions.probability = 0.95
+        self.messenger.sent.clear()
+        answered = []
+        comment = self.tracker.add_comment
+
+        async def slow(issue_key, body):
+            answered.append(len(self.messenger.sent))
+            return await comment(issue_key, body)
+
+        with patch.object(self.tracker, "add_comment", new=slow):
+            await self.write(DEVELOPER, "فردا درست میشه")
+        self.assertEqual(answered, [1])
+
     async def test_no_reminder_before_the_promised_time(self) -> None:
         await self.promise("فردا درست میشه")
         self.decisions.probability = 0

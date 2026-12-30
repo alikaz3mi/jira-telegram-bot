@@ -60,6 +60,7 @@ class FakeTracker(IssueTrackerInterface):
         self.down = False
         self.rejecting = False
         self.rewritten = False
+        self.refuses_dates = False
 
     def _write(self) -> None:
         if self.down:
@@ -137,6 +138,12 @@ class FakeTracker(IssueTrackerInterface):
     async def assign(self, issue_key, jira_username):
         self._write()
         self.change(issue_key, assignee=jira_username)
+
+    async def set_due_date(self, issue_key, due_date):
+        self._write()
+        if self.refuses_dates:
+            raise ValueError("400")
+        self.change(issue_key, due_date=due_date)
 
     async def move(self, issue_key, statuses):
         self._write()

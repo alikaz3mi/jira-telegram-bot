@@ -80,6 +80,10 @@ class IssueTrackerInterface(ABC):
         """Assign an issue."""
 
     @abstractmethod
+    async def set_due_date(self, issue_key: str, due_date: str) -> None:
+        """Set the day (YYYY-MM-DD) an issue should be done, replacing an earlier one."""
+
+    @abstractmethod
     async def move(self, issue_key: str, statuses: Sequence[str]) -> str:
         """Move an issue to the first reachable of the statuses.
 

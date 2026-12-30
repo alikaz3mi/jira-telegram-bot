@@ -28,6 +28,7 @@ from jira_telegram_bot.use_cases.interfaces.ticketing import TrackerUnavailable
 from jira_telegram_bot.use_cases.interfaces.ticketing import TransitionUnavailable
 
 ROOT_CAUSE = "customfield_10601"
+TARGET_END = "customfield_10110"
 FIELDS = f"summary,status,issuetype,assignee,duedate,comment,description,{ROOT_CAUSE}"
 DONE_CATEGORY = "done"
 REJECTIONS = (400, 403, 404)
@@ -137,6 +138,13 @@ class JiraIssueTracker(IssueTrackerInterface):
         """Send the exact username; the library's own method settles for a similar one."""
         url = self._jira._get_latest_url(f"issue/{issue_key}/assignee")
         self._jira._session.put(url, json={"name": jira_username})
+
+    async def set_due_date(self, issue_key: str, due_date: str) -> None:
+        """Set Due Date, and Target end where the issue has it: the team keeps the two equal."""
+        meta = await self._run(self._jira.editmeta, issue_key)
+        fields = {name: due_date for name in ("duedate", TARGET_END) if name in meta["fields"]}
+        issue = await self._run(self._jira.issue, issue_key, fields="summary")
+        await self._run(issue.update, fields=fields)
 
     async def move(self, issue_key: str, statuses: Sequence[str]) -> str:
         """Move an issue; see the port.

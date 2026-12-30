@@ -22,7 +22,8 @@ fix.
    without the Root Cause field skip the question.
 4. **Confirmed (poster).** `/resolve` moves it to Done. `/reopen` sends it back.
    When the assignee writes a time in the thread («تا فردا ظهر»، «2 ساعت دیگه»),
-   the bot repeats it, stays quiet until then and notifies them when it comes.
+   the bot repeats it, sets Due Date and Target end in Jira to that day, stays
+   quiet until then and notifies them when it comes.
    Code reads the time; Jev decides whether it is a promise.
 5. **Schedule.** Every hour from 09:00 to 18:00, Saturday to Thursday, the bot reads Jira, lets the decision
    model judge the conversation, then reminds in three places: a reply under

@@ -39,6 +39,14 @@ FUTURE = {
     "تا ساعت ۱۰": "2026-12-29 22:00",
     "ساعت ۱۰ صبح": "2026-12-30 10:00",
     "۲۰ دقیقه": "2026-12-29 12:00",
+    "شنبه هفته بعد انجام میشه": "2027-01-02 18:00",
+    "چهارشنبه هفته آینده": "2027-01-06 18:00",
+    "سه‌شنبه هفته‌ی بعد ساعت ۱۰": "2027-01-05 10:00",
+    "پنج‌شنبه هفته دیگه": "2027-01-07 18:00",
+    "هفته بعد": "2027-01-07 18:00",
+    "اول هفته بعد": "2027-01-02 18:00",
+    "آخر هفته بعد": "2027-01-07 18:00",
+    "دو هفته دیگه": "2027-01-12 18:00",
     "بعد از ظهر": "2026-12-29 15:00",
 }
 NO_TIME = (
@@ -59,6 +67,12 @@ class TestPersianTime(unittest.TestCase):
             with self.subTest(text):
                 found = find_time(text, TUESDAY)
                 self.assertEqual(found and found.strftime("%Y-%m-%d %H:%M"), expected)
+
+    def test_next_week_starts_on_saturday(self) -> None:
+        saturday = TUESDAY.replace(year=2027, month=1, day=2)
+        for text, expected in (("دوشنبه", 4), ("دوشنبه هفته بعد", 11), ("شنبه هفته بعد", 9), ("جمعه هفته بعد", 15)):
+            with self.subTest(text):
+                self.assertEqual(find_time(text, saturday).day, expected)
 
     def test_no_future_time(self) -> None:
         for text in NO_TIME:

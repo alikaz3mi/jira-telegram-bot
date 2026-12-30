@@ -25,7 +25,6 @@ from jira_telegram_bot.adapters.ticketing.user_config_directory import UserConfi
 from jira_telegram_bot.adapters.user_config import UserConfig
 from jira_telegram_bot.entities.ticketing import TicketRouting
 from jira_telegram_bot.frameworks.scheduler.ap_scheduler_service import APSchedulerService
-from jira_telegram_bot.frameworks.ticketing.paced_transport import PacedTransport
 from jira_telegram_bot.settings.jira_settings import JiraConnectionSettings
 from jira_telegram_bot.settings.telegram_settings import TelegramConnectionSettings
 from jira_telegram_bot.settings.ticketing_settings import TicketingSettings
@@ -44,9 +43,10 @@ from jira_telegram_bot.use_cases.ticketing.create_ticket_use_case import CreateT
 from jira_telegram_bot.use_cases.ticketing.ticket_locks import TicketLocks
 from jira_telegram_bot.use_cases.ticketing.ticket_permissions import TicketPermissions
 from jira_telegram_bot.use_cases.ticketing.ticket_thread import TicketThread
+from jira_telegram_bot.utils.paced_transport import TELEGRAM_TIMEOUTS
+from jira_telegram_bot.utils.paced_transport import telegram_request
 
 JIRA_TIMEOUT_SECONDS = 30
-TELEGRAM_TIMEOUTS = {"connect_timeout": 20, "read_timeout": 30, "write_timeout": 30, "pool_timeout": 20}
 ROUTE_TYPES = {"gapgpt": JevRoute, "openrouter": JevRoute, "openai": OpenAIRoute}
 
 
@@ -92,12 +92,7 @@ def build_application(token: str) -> Application:
         The application.
     """
     polling = HTTPXRequest(connection_pool_size=1, **TELEGRAM_TIMEOUTS)
-    return Application.builder().token(token).request(build_request()).get_updates_request(polling).build()
-
-
-def build_request() -> HTTPXRequest:
-    """Create the connection both bots send through."""
-    return HTTPXRequest(**TELEGRAM_TIMEOUTS, httpx_kwargs={"transport": PacedTransport()})
+    return Application.builder().token(token).request(telegram_request()).get_updates_request(polling).build()
 
 
 def build_tracker(settings: JiraConnectionSettings) -> JiraIssueTracker:
@@ -153,7 +148,7 @@ def build_container() -> Container:
         lambda c: build_application(c[TelegramConnectionSettings].HOOK_TOKEN),
     )
     container[MessengerInterface] = Singleton(
-        lambda c: TelegramMessenger(c[Application].bot, Bot(c[TelegramConnectionSettings].TOKEN, request=build_request())),
+        lambda c: TelegramMessenger(c[Application].bot, Bot(c[TelegramConnectionSettings].TOKEN, request=telegram_request())),
     )
     container[IssueTrackerInterface] = Singleton(lambda c: build_tracker(c[JiraConnectionSettings]))
     container[TicketRepositoryInterface] = Singleton(
@@ -180,6 +175,7 @@ def build_container() -> Container:
         lambda c: EstimateUseCase(
             c[TicketRouting],
             c[TicketRepositoryInterface],
+            c[IssueTrackerInterface],
             c[DecisionModelInterface],
             c[TicketPermissions],
             c[TicketThread],

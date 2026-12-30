@@ -103,13 +103,36 @@ class RecordThreadMessageUseCase:
         return True
 
     async def _mirror(self, ticket: Ticket, message: ThreadMessage) -> None:
-        """Add a message to the issue and act on what it says."""
+        """Act on what a message says, then add it to the issue.
+
+        In this order, because the writer waits for the reaction and a slow
+        Jira may take half a minute to accept the comment.
+        """
         author = self._authors.of(message, ticket)
-        body = self._body(message, author)
-        pending: List[Attachment] = []
         if ticket.issue_key is None:
-            self._store(ticket, message, author, None, body, message.attachments)
+            self._store(ticket, message, author, None, self._body(message, author), message.attachments)
             return
+        try:
+            await self._react(ticket, message, author)
+        finally:
+            await self._comment(ticket, message, author)
+        async with self._locks.of(ticket):
+            await self._questions.execute(self._tickets.get(ticket.post.channel_id, ticket.post.post_id))
+
+    async def _react(self, ticket: Ticket, message: ThreadMessage, author: Person) -> None:
+        """Take an owner and a promised time from a message of a known person."""
+        writer = author.jira_username
+        if not writer:
+            return
+        async with self._locks.of(ticket):
+            current = self._tickets.get(ticket.post.channel_id, ticket.post.post_id)
+            current = await self._auto_assign.execute(current, message.text, writer, message.mentioned)
+            await self._estimate.execute(current, message.text, writer, message.sent_at)
+
+    async def _comment(self, ticket: Ticket, message: ThreadMessage, author: Person) -> None:
+        """Add a message to the issue, or keep it for later when Jira is down."""
+        body: Optional[str] = self._body(message, author)
+        pending: List[Attachment] = []
         try:
             skipped = await copy_attachments(self._messenger, self._tracker, ticket.issue_key, message.attachments)
             comment_id = await self._tracker.add_comment(ticket.issue_key, body)
@@ -124,13 +147,6 @@ class RecordThreadMessageUseCase:
         self._store(ticket, message, author, comment_id, None if comment_id else body, pending)
         if skipped:
             await self._thread.say(ticket, fa.TICKET_FILES_SKIPPED.format(files=escape("، ".join(skipped))))
-        writer = author.jira_username
-        async with self._locks.of(ticket):
-            current = self._tickets.get(ticket.post.channel_id, ticket.post.post_id)
-            if writer:
-                current = await self._auto_assign.execute(current, message.text, writer, message.mentioned)
-                current = await self._estimate.execute(current, message.text, writer, message.sent_at)
-            await self._questions.execute(current)
 
     async def edit(self, message: ThreadMessage) -> bool:
         """Update the comment of an edited message.

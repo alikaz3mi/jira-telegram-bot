@@ -29,6 +29,7 @@ from jira_telegram_bot.adapters.ticketing.decisions.jev_route import JevRoute
 from jira_telegram_bot.adapters.ticketing.decisions.openai_route import OpenAIRoute
 from jira_telegram_bot.adapters.ticketing.jira_issue_tracker import JiraIssueTracker
 from jira_telegram_bot.adapters.ticketing.jira_issue_tracker import ROOT_CAUSE
+from jira_telegram_bot.adapters.ticketing.jira_issue_tracker import TARGET_END
 from jira_telegram_bot.adapters.ticketing import telegram_messenger
 from jira_telegram_bot.adapters.ticketing.telegram_messenger import TelegramMessenger
 from jira_telegram_bot.entities.ticketing import DecisionQuestion
@@ -38,7 +39,6 @@ from jira_telegram_bot.entities.ticketing import QuestionKind
 from jira_telegram_bot.entities.ticketing import TicketRouting
 from jira_telegram_bot.frameworks.ticketing.container import build_application
 from jira_telegram_bot.frameworks.ticketing.container import build_routes
-from jira_telegram_bot.frameworks.ticketing.paced_transport import PacedTransport
 from jira_telegram_bot.settings.ticketing_settings import TicketingSettings
 from jira_telegram_bot.use_cases.interfaces.ticketing import DecisionError
 from jira_telegram_bot.use_cases.interfaces.ticketing import IssueRejected
@@ -46,6 +46,7 @@ from jira_telegram_bot.use_cases.interfaces.ticketing import TrackerUnavailable
 from jira_telegram_bot.use_cases.interfaces.ticketing import TransitionUnavailable
 from jira_telegram_bot.use_cases.ticketing.post_text import hide_passwords
 from jira_telegram_bot.use_cases.ticketing.ticket_thread import TicketThread
+from jira_telegram_bot.utils.paced_transport import PacedTransport
 
 QUESTIONS = {
     "kind": DecisionQuestion(kind=QuestionKind.CHOICE, instructions="?", options={"Bug": "b", "Task": "t"}),
@@ -138,6 +139,12 @@ class JiraIssueTrackerTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await self.tracker.root_causes("P-1"), {"10309": "Unknown"})
         self.client.editmeta.return_value = {"fields": {}}
         self.assertEqual(await self.tracker.root_causes("P-1"), {})
+
+    async def test_due_date_fills_target_end_only_where_it_exists(self) -> None:
+        for offered in (["duedate", TARGET_END], ["duedate"]):
+            self.client.editmeta.return_value = {"fields": dict.fromkeys(offered, {})}
+            await self.tracker.set_due_date("P-1", "2027-01-02")
+            self.client.issue.return_value.update.assert_called_with(fields=dict.fromkeys(offered, "2027-01-02"))
 
     async def test_revise_keeps_what_people_changed(self) -> None:
         def draft(text: str) -> IssueDraft:

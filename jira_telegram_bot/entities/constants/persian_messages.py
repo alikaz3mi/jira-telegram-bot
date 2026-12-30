@@ -281,7 +281,8 @@ TICKET_STATUS_CHANGED = "📊 وضعیت {link} در جیرا از <b>{old}</b> 
 TICKET_DUE_CHANGED = "📅 سررسید {link}: {due_date}"
 TICKET_COMMENT = "💬 {author} در جیرا نوشت:\n\n{text}"
 TICKET_COMMENT_DIRECT = "💬 {author} روی {link} نوشت:\n\n{text}"
-TICKET_ESTIMATE_SET = "⏱ زمان تخمینی رفع: {time}\nآن موقع یادآوری می‌شود. برای تغییر: /eta"
+TICKET_DUE_REFUSED = "⚠️ جیرا سررسید را نپذیرفت. لطفا دستی ثبت کنید."
+TICKET_ESTIMATE_SET = "⏱ زمان تخمینی رفع: {time}\nسررسید تیکت در جیرا هم همین روز می‌شود. آن موقع یادآوری می‌شود. برای تغییر: /eta"
 TICKET_ESTIMATE_USAGE = "زمان را بعد از دستور بنویسید، مثلا <code>/eta 2 ساعت دیگه</code> یا <code>/eta فردا ساعت 10</code>"
 TICKET_ESTIMATE_DUE = (
     "⏰ {assignee} زمانی که برای رفع {link} گفته بودید رسید.\n"

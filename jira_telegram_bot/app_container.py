@@ -236,6 +236,8 @@ def create_telegram_application():
         Configured Telegram Application instance
     """
     from telegram.ext import Application
+
+    from jira_telegram_bot.utils.paced_transport import telegram_request
     
     global _application
     
@@ -243,8 +245,7 @@ def create_telegram_application():
         _application = (
             Application.builder()
             .token(_container[TelegramConnectionSettings].TOKEN)
-            .read_timeout(20)
-            .connect_timeout(20)
+            .request(telegram_request())
             .build()
         )
     

@@ -18,7 +18,9 @@ from jira_telegram_bot.entities.ticketing import TicketRouting
 from jira_telegram_bot.entities.ticketing import TicketStage
 from jira_telegram_bot.use_cases.interfaces.ticketing import DecisionError
 from jira_telegram_bot.use_cases.interfaces.ticketing import DecisionModelInterface
+from jira_telegram_bot.use_cases.interfaces.ticketing import IssueTrackerInterface
 from jira_telegram_bot.use_cases.interfaces.ticketing import TicketRepositoryInterface
+from jira_telegram_bot.use_cases.interfaces.ticketing import TrackerUnavailable
 from jira_telegram_bot.use_cases.ticketing.post_text import hide_private_data
 from jira_telegram_bot.use_cases.ticketing.ticket_locks import TicketLocks
 from jira_telegram_bot.use_cases.ticketing.ticket_permissions import TicketPermissions
@@ -52,6 +54,7 @@ class EstimateUseCase:
         self,
         routing: TicketRouting,
         tickets: TicketRepositoryInterface,
+        tracker: IssueTrackerInterface,
         decisions: DecisionModelInterface,
         permissions: TicketPermissions,
         thread: TicketThread,
@@ -63,6 +66,7 @@ class EstimateUseCase:
         Args:
             routing: Channels, for the timezone.
             tickets: Ticket store.
+            tracker: Jira, for the due date.
             decisions: Jev, behind its routes.
             permissions: Who may do what.
             thread: Thread writer.
@@ -71,6 +75,7 @@ class EstimateUseCase:
         """
         self._zone = ZoneInfo(routing.timezone)
         self._tickets = tickets
+        self._tracker = tracker
         self._decisions = decisions
         self._permissions = permissions
         self._thread = thread
@@ -176,11 +181,42 @@ class EstimateUseCase:
             )
 
     async def _keep(self, ticket: Ticket, moment: datetime) -> Ticket:
-        """Save an estimate and repeat it, so a misread time is noticed."""
-        ticket = self._tickets.update(ticket, estimate_at=moment, estimate_notified=False)
+        """Save an estimate, repeat it so a misread time is noticed, and make it the due date."""
+        ticket = self._tickets.update(
+            ticket,
+            estimate_at=moment,
+            estimate_notified=False,
+            pending_due_date=moment.date().isoformat(),
+        )
         LOGGER.info(f"{ticket.issue_key}: {ticket.assignee} expects to be done by {moment.isoformat()}")
         await self._thread.say(ticket, fa.TICKET_ESTIMATE_SET.format(time=self.written(ticket)))
-        return ticket
+        return await self.send_due_date(ticket)
+
+    async def send_due_date(self, ticket: Ticket) -> Ticket:
+        """Write a waiting due date to Jira, the ticket's lock held.
+
+        Args:
+            ticket: The ticket.
+
+        Returns:
+            The ticket; the date still waits when Jira is down.
+        """
+        due_date = ticket.pending_due_date
+        if due_date is None or ticket.issue_key is None:
+            return ticket
+        if ticket.estimate_at is None:
+            return self._tickets.update(ticket, pending_due_date=None)
+        try:
+            await self._tracker.set_due_date(ticket.issue_key, due_date)
+        except TrackerUnavailable as error:
+            LOGGER.warning(f"{ticket.issue_key} gets its due date later: {error}")
+            return ticket
+        except Exception as error:
+            LOGGER.error(f"{ticket.issue_key} does not accept the due date {due_date}: {error}")
+            await self._thread.say(ticket, fa.TICKET_DUE_REFUSED)
+            return self._tickets.update(ticket, pending_due_date=None)
+        LOGGER.info(f"{ticket.issue_key}: due date is {due_date}")
+        return self._tickets.update(ticket, due_date=due_date, pending_due_date=None)
 
     async def _promised(self, ticket: Ticket, text: str) -> bool:
         """Ask the model whether the time in a message is a promise."""
