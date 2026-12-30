@@ -69,6 +69,9 @@ class EditPostUseCase:
         ticket = self._tickets.get(edited.channel_id, edited.post_id)
         if channel is None or ticket is None or not edited.text:
             return
+        if edited.post_id not in ticket.post.message_ids:
+            LOGGER.info(f"Post {edited.post_id} only answers {ticket.issue_key}; its edit does not change the issue")
+            return
         async with self._locks.of(ticket):
             ticket = self._tickets.get(edited.channel_id, edited.post_id)
             if edited.text != ticket.post.text:

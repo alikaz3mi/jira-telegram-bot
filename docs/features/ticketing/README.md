@@ -25,8 +25,10 @@ fix.
    the bot repeats it, stays quiet until then and notifies them when it comes.
    Code reads the time; Jev decides whether it is a promise.
 5. **Schedule.** Every hour from 09:00 to 18:00, Saturday to Thursday, the bot reads Jira, lets the decision
-   model judge the conversation, then sends one reminder per group. A ticket is
-   listed when whoever must act has written nothing for an hour. That is the
+   model judge the conversation, then reminds in three places: a reply under
+   each post, one list in the group, and a private list to each person who has
+   to act. A ticket without an owner tags the managers, in the group only. A
+   ticket is due when whoever must act has written nothing for an hour. That is the
    assignee, but the poster while a fix waits for confirmation or while Jev
    finds that the assignee asked something support has not answered.
 
@@ -83,7 +85,8 @@ Channels: `config/ticketing_channels.yaml`. Environment:
 ### When a scheduled run fails
 
 It is repeated after 15 minutes, up to four times or until the next regular
-run. A reminder that was delivered is not sent again. A run missed because the
+run. Only the messages that did not arrive are sent again. A private message
+to somebody who never started the bot is not a failure. A run missed because the
 bot was off is made up for when it starts within the hour.
 
 ### Replies in the channel

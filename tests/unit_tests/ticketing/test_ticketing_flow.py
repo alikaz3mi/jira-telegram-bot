@@ -438,6 +438,26 @@ class ScheduleTest(TicketingFlowTest):
         self.assertIn("@Devel", self.last["text"])
         self.assertIn("https://t.me/c/", self.last["text"])
 
+    async def test_reminder_goes_to_the_thread_the_group_and_the_person(self) -> None:
+        await self.open_bug()
+        await self.post("مشکل تازه در پنل", message_id=200)
+        await self.forward(message_id=200, group_message=20)
+        first, second = self.tickets.by_issue("PARSCHAT-1"), self.tickets.by_issue("PARSCHAT-2")
+        self.messenger.sent.clear()
+        self.messenger.direct.clear()
+        await self.run_schedule()
+        replies = {message["reply_to"]: message["text"] for message in self.messenger.sent}
+        self.assertEqual(set(replies), {first.thread_id, second.thread_id, None})
+        self.assertEqual(len(self.messenger.sent), 3)
+        self.assertIn("PARSCHAT-1", replies[first.thread_id])
+        self.assertIn("@Devel", replies[first.thread_id])
+        self.assertNotIn("PARSCHAT-2", replies[first.thread_id])
+        self.assertIn("@Boss", replies[second.thread_id])
+        [(person, text)] = self.messenger.direct
+        self.assertEqual(person, DEVELOPER)
+        self.assertIn("PARSCHAT-1", text)
+        self.assertNotIn("PARSCHAT-2", text)
+
     async def test_unassigned_ticket_is_brought_to_the_manager(self) -> None:
         await self.post(BUG_TEXT)
         await self.forward()
@@ -863,6 +883,16 @@ class ChannelReplyTest(TicketingFlowTest):
         self.assertIn("بعد", self.issue.comments[0].body)
         self.assertEqual(self.issue.summary, "ویجت پشتیبانی پنل فعال نیست")
 
+    async def test_edited_reply_without_a_record_leaves_the_ticket_alone(self) -> None:
+        await self.post(BUG_TEXT)
+        await self.forward()
+        before = self.tickets.by_issue("PARSCHAT-1")
+        self.tickets.join_post(before, 101)
+        await self.forward(message_id=101, group_message=9)
+        await self.reply("متن دیگر", kind="edited_channel_post")
+        self.assertEqual(self.tickets.by_issue("PARSCHAT-1"), before)
+        self.assertEqual(self.issue.summary, "ویجت پشتیبانی پنل فعال نیست")
+
     async def test_reply_to_an_unknown_post_is_a_ticket(self) -> None:
         await self.reply("خطای تازه در پنل", to=55)
         self.assertEqual(len(self.tracker.drafts), 1)
@@ -896,16 +926,36 @@ class RepeatTest(TicketingFlowTest):
         self.assertAlmostEqual(delay.total_seconds(), 900, delta=5)
         self.assertEqual(self.messenger.sent, [])
         await job()
+        self.assertEqual(len(self.messenger.sent), 2)
+        self.assertEqual(self.planned, [])
+
+    async def test_only_the_lost_part_is_sent_again(self) -> None:
+        self.messenger.direct.clear()
+        send = self.messenger.send
+
+        async def loses_the_list(chat_id, text, reply_to=None, buttons=()):
+            return bool(reply_to) and await send(chat_id, text, reply_to, buttons)
+
+        with patch.object(self.messenger, "send", new=loses_the_list):
+            await self.schedule.run(self.channel)
         self.assertEqual(len(self.messenger.sent), 1)
+        await self.planned.pop()[0]()
+        self.assertEqual([bool(message["reply_to"]) for message in self.messenger.sent], [True, False])
+        self.assertEqual(len(self.messenger.direct), 1)
+        self.assertEqual(self.planned, [])
+
+    async def test_person_who_never_started_the_bot_causes_no_repeat(self) -> None:
+        with patch.object(self.messenger, "send_direct", new=AsyncMock(return_value=False)):
+            await self.schedule.run(self.channel)
         self.assertEqual(self.planned, [])
 
     async def test_delivered_reminder_is_not_repeated_with_the_rest(self) -> None:
         self.tracker.down = True
         await self.schedule.run(self.channel)
-        self.assertEqual(len(self.messenger.sent), 1)
+        self.assertEqual(len(self.messenger.sent), 2)
         self.tracker.down = False
         await self.planned.pop()[0]()
-        self.assertEqual(len(self.messenger.sent), 1)
+        self.assertEqual(len(self.messenger.sent), 2)
         self.assertEqual(self.planned, [])
 
     async def test_gives_up_after_four_repeats(self) -> None:
@@ -916,7 +966,7 @@ class RepeatTest(TicketingFlowTest):
             repeats += 1
             await self.planned.pop()[0]()
         self.assertEqual(repeats, 4)
-        self.assertEqual(len(self.messenger.sent), 1)
+        self.assertEqual(len(self.messenger.sent), 2)
 
     async def test_unexpected_error_is_repeated_too(self) -> None:
         with patch.object(self.tickets, "unresolved", side_effect=OSError("disk")):

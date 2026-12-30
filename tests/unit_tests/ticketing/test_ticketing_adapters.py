@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
+import re
 import unittest
 from datetime import datetime
 from datetime import timezone
@@ -11,6 +13,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock
 from unittest.mock import MagicMock
 from unittest.mock import patch
+from urllib.parse import parse_qs
 
 import httpx
 from jira import JIRAError
@@ -35,6 +38,7 @@ from jira_telegram_bot.entities.ticketing import QuestionKind
 from jira_telegram_bot.entities.ticketing import TicketRouting
 from jira_telegram_bot.frameworks.ticketing.container import build_application
 from jira_telegram_bot.frameworks.ticketing.container import build_routes
+from jira_telegram_bot.frameworks.ticketing.paced_transport import PacedTransport
 from jira_telegram_bot.settings.ticketing_settings import TicketingSettings
 from jira_telegram_bot.use_cases.interfaces.ticketing import DecisionError
 from jira_telegram_bot.use_cases.interfaces.ticketing import IssueRejected
@@ -234,7 +238,7 @@ class SendTest(unittest.IsolatedAsyncioTestCase):
         unopened.__cause__ = httpx.ConnectTimeout("x")
         maybe_sent = TimedOut()
         maybe_sent.__cause__ = httpx.ReadTimeout("x")
-        for errors, delivered, calls in (([unopened, None], True, 2), ([maybe_sent], False, 1)):
+        for errors, delivered, calls in (([unopened, MagicMock()], True, 2), ([maybe_sent], False, 1)):
             bot = AsyncMock()
             bot.send_message.side_effect = errors
             with patch.object(telegram_messenger, "SEND_PAUSE_SECONDS", 0):
@@ -244,6 +248,40 @@ class SendTest(unittest.IsolatedAsyncioTestCase):
     def test_slow_connections_get_time(self) -> None:
         request = build_application("2:b").bot.request
         self.assertEqual(request._client_kwargs["timeout"].connect, 20)
+        self.assertIsInstance(request._client_kwargs["transport"], PacedTransport)
+
+    async def test_long_message_leaves_in_small_pieces(self) -> None:
+        received = []
+
+        async def server(reader, writer):
+            head = await reader.readuntil(b"\r\n\r\n")
+            length = int(re.search(rb"content-length: (\d+)", head, re.IGNORECASE).group(1))
+            pieces = []
+            while sum(map(len, pieces)) < length:
+                pieces.append(await reader.read(65536))
+            received.append(pieces)
+            writer.write(b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+            await writer.drain()
+            writer.close()
+
+        async with await asyncio.start_server(server, "127.0.0.1", 0) as listener:
+            url = f"http://127.0.0.1:{listener.sockets[0].getsockname()[1]}/"
+            async with httpx.AsyncClient(transport=PacedTransport()) as client:
+                for body in ("کوتاه", "بلند" * 400):
+                    await client.post(url, data={"text": body})
+        short, long = received
+        self.assertEqual(len(short), 1)
+        self.assertGreater(len(long), 5)
+        self.assertLessEqual(max(map(len, long)), 1000)
+        self.assertEqual(parse_qs(b"".join(long).decode())["text"], ["بلند" * 400])
+
+    async def test_reply_that_lost_its_post_is_logged(self) -> None:
+        for root, alone in ((None, True), (MagicMock(), False)):
+            bot = AsyncMock()
+            bot.send_message.return_value = MagicMock(message_id=7, reply_to_message=root)
+            with patch.object(telegram_messenger.LOGGER, "warning") as warning:
+                self.assertTrue(await TelegramMessenger(bot, AsyncMock()).send(1, "x", reply_to=5))
+            self.assertEqual(warning.called, alone)
 
 
 class PrivateMessageTest(unittest.IsolatedAsyncioTestCase):

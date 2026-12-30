@@ -25,6 +25,7 @@ from jira_telegram_bot.adapters.ticketing.user_config_directory import UserConfi
 from jira_telegram_bot.adapters.user_config import UserConfig
 from jira_telegram_bot.entities.ticketing import TicketRouting
 from jira_telegram_bot.frameworks.scheduler.ap_scheduler_service import APSchedulerService
+from jira_telegram_bot.frameworks.ticketing.paced_transport import PacedTransport
 from jira_telegram_bot.settings.jira_settings import JiraConnectionSettings
 from jira_telegram_bot.settings.telegram_settings import TelegramConnectionSettings
 from jira_telegram_bot.settings.ticketing_settings import TicketingSettings
@@ -90,11 +91,13 @@ def build_application(token: str) -> Application:
     Returns:
         The application.
     """
-    builder = Application.builder().token(token)
-    for name, seconds in TELEGRAM_TIMEOUTS.items():
-        builder = getattr(builder, name)(seconds)
-        builder = getattr(builder, f"get_updates_{name}")(seconds)
-    return builder.build()
+    polling = HTTPXRequest(connection_pool_size=1, **TELEGRAM_TIMEOUTS)
+    return Application.builder().token(token).request(build_request()).get_updates_request(polling).build()
+
+
+def build_request() -> HTTPXRequest:
+    """Create the connection both bots send through."""
+    return HTTPXRequest(**TELEGRAM_TIMEOUTS, httpx_kwargs={"transport": PacedTransport()})
 
 
 def build_tracker(settings: JiraConnectionSettings) -> JiraIssueTracker:
@@ -150,7 +153,7 @@ def build_container() -> Container:
         lambda c: build_application(c[TelegramConnectionSettings].HOOK_TOKEN),
     )
     container[MessengerInterface] = Singleton(
-        lambda c: TelegramMessenger(c[Application].bot, Bot(c[TelegramConnectionSettings].TOKEN, request=HTTPXRequest(**TELEGRAM_TIMEOUTS))),
+        lambda c: TelegramMessenger(c[Application].bot, Bot(c[TelegramConnectionSettings].TOKEN, request=build_request())),
     )
     container[IssueTrackerInterface] = Singleton(lambda c: build_tracker(c[JiraConnectionSettings]))
     container[TicketRepositoryInterface] = Singleton(

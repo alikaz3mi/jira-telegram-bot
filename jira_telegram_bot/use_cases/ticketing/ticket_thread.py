@@ -96,16 +96,21 @@ class TicketThread:
             return False
         return await self._messenger.send(ticket.group_id, text, reply_to=ticket.thread_id, buttons=buttons)
 
-    async def tell(self, jira_username: str, text: str) -> None:
+    async def tell(self, jira_username: str, text: str) -> bool:
         """Send a private message to a Jira user, if Telegram allows it.
 
         Args:
             jira_username: The addressee.
             text: Telegram HTML.
+
+        Returns:
+            Whether the message was delivered.
         """
         person = self._people.by_jira(jira_username)
         if person is None or person.telegram_id is None:
             LOGGER.info(f"No Telegram id for {jira_username}; private message skipped")
-            return
-        if not await self._messenger.send_direct(person.telegram_id, text):
+            return False
+        delivered = await self._messenger.send_direct(person.telegram_id, text)
+        if not delivered:
             LOGGER.warning(f"Private message to {jira_username} was not delivered")
+        return delivered

@@ -30,6 +30,20 @@ def waiting_for(ticket: Ticket) -> str:
     return fa.TICKET_WAITING_FIX if ticket.assignee else fa.TICKET_WAITING_OWNER
 
 
+def ticket_age(ticket: Ticket, now: datetime) -> str:
+    """Return how long a ticket has been in its stage.
+
+    Args:
+        ticket: An unresolved ticket.
+        now: Current time.
+
+    Returns:
+        Hours, or days from the first full day on.
+    """
+    hours = max(0, int((now - ticket.stage_since).total_seconds() // 3600))
+    return fa.TICKET_AGE_DAYS.format(count=hours // 24) if hours >= 24 else fa.TICKET_AGE_HOURS.format(count=hours)
+
+
 def ticket_line(ticket: Ticket, now: datetime) -> str:
     """Return one line of a list, linked to the thread where people answer.
 
@@ -40,8 +54,6 @@ def ticket_line(ticket: Ticket, now: datetime) -> str:
     Returns:
         Telegram HTML.
     """
-    hours = max(0, int((now - ticket.stage_since).total_seconds() // 3600))
-    age = fa.TICKET_AGE_DAYS.format(count=hours // 24) if hours >= 24 else fa.TICKET_AGE_HOURS.format(count=hours)
     if ticket.group_id and ticket.thread_id:
         url = post_link(ticket.group_id, ticket.thread_id)
     else:
@@ -50,5 +62,5 @@ def ticket_line(ticket: Ticket, now: datetime) -> str:
         link=f'<a href="{url}">{escape(ticket.issue_key or "")}</a>',
         summary=escape(shorten(ticket.summary, 60)),
         waiting=waiting_for(ticket),
-        age=age,
+        age=ticket_age(ticket, now),
     )

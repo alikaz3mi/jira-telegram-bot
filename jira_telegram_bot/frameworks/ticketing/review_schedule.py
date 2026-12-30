@@ -6,6 +6,7 @@ from datetime import datetime
 from datetime import timedelta
 from datetime import timezone
 from functools import partial
+from typing import FrozenSet
 from typing import Optional
 
 from apscheduler.triggers.cron import CronTrigger
@@ -64,22 +65,29 @@ class ReviewSchedule:
                 LOGGER.warning(f"{channel.name}: the last scheduled run was missed")
                 await self._repeat(channel, timedelta(minutes=1), 1, remind=True)
 
-    async def run(self, channel: TicketChannel, attempt: int = 0, remind: bool = True) -> None:
+    async def run(
+        self,
+        channel: TicketChannel,
+        attempt: int = 0,
+        remind: bool = True,
+        delivered: FrozenSet[str] = frozenset(),
+    ) -> None:
         """Run once and plan a repeat if anything failed.
 
         Args:
             channel: The channel.
             attempt: 0 for the regular run, else the number of the repeat.
             remind: False when the reminder of this hour is already sent.
+            delivered: The part of it that earlier attempts have sent.
         """
         started = datetime.now(timezone.utc)
         if attempt == 0:
             self._scheduler.cancel(self._repeat_name(channel))
         try:
-            result = await self._review.execute(channel, remind=remind)
+            result = await self._review.execute(channel, remind=remind, delivered=delivered)
         except Exception as error:
             LOGGER.error(f"{channel.name}: scheduled run failed: {error}", exc_info=True)
-            result = RunResult(checked=False, reminded=not remind)
+            result = RunResult(checked=False, reminded=not remind, delivered=delivered)
         if result.reminded:
             self._tickets.set_last_run(channel.chat_id, started)
         if result.checked and result.reminded:
@@ -87,12 +95,19 @@ class ReviewSchedule:
         if attempt == MAX_RETRIES:
             LOGGER.error(f"{channel.name}: still failing after {MAX_RETRIES} repeats; waiting for the next regular run")
             return
-        await self._repeat(channel, RETRY_AFTER, attempt + 1, remind=not result.reminded)
+        await self._repeat(channel, RETRY_AFTER, attempt + 1, not result.reminded, result.delivered)
 
-    async def _repeat(self, channel: TicketChannel, delay: timedelta, attempt: int, remind: bool) -> None:
+    async def _repeat(
+        self,
+        channel: TicketChannel,
+        delay: timedelta,
+        attempt: int,
+        remind: bool,
+        delivered: FrozenSet[str] = frozenset(),
+    ) -> None:
         """Plan another attempt."""
         await self._scheduler.schedule_once(
-            partial(self.run, channel, attempt=attempt, remind=remind),
+            partial(self.run, channel, attempt=attempt, remind=remind, delivered=delivered),
             datetime.now(timezone.utc) + delay,
             self._repeat_name(channel),
         )
