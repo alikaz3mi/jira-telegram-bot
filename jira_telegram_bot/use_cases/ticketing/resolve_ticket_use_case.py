@@ -14,6 +14,7 @@ from jira_telegram_bot.entities.ticketing import Ticket
 from jira_telegram_bot.entities.ticketing import TicketStage
 from jira_telegram_bot.use_cases.interfaces.ticketing import IssueTrackerInterface
 from jira_telegram_bot.use_cases.interfaces.ticketing import TicketRepositoryInterface
+from jira_telegram_bot.use_cases.interfaces.ticketing import TrackerUnavailable
 from jira_telegram_bot.use_cases.ticketing.ticket_permissions import TicketPermissions
 from jira_telegram_bot.use_cases.ticketing.ticket_thread import TicketThread
 
@@ -229,6 +230,8 @@ class ResolveTicketUseCase:
             stage_since=since,
             checked_until=None,
             reason_asked=False,
+            estimate_at=None,
+            waiting_since=None,
             fix_claimed_at=ticket.fix_claimed_at if stage is TicketStage.REVIEW else None,
         )
 
@@ -265,7 +268,8 @@ class ResolveTicketUseCase:
     async def _jira_failed(self, ticket: Ticket, error: Exception) -> Ticket:
         """Report a refused change instead of pretending it worked."""
         LOGGER.error(f"Jira refused a change on {ticket.issue_key}: {error}")
-        await self._thread.say(ticket, fa.TICKET_JIRA_FAILED)
+        unavailable = isinstance(error, TrackerUnavailable)
+        await self._thread.say(ticket, fa.TICKET_JIRA_DOWN if unavailable else fa.TICKET_JIRA_FAILED)
         return ticket
 
     async def _note(self, ticket: Ticket, text: str) -> None:

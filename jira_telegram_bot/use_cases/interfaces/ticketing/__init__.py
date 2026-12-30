@@ -4,6 +4,7 @@ from jira_telegram_bot.use_cases.interfaces.ticketing.decision_model_interface i
 from jira_telegram_bot.use_cases.interfaces.ticketing.decision_model_interface import DecisionModelInterface
 from jira_telegram_bot.use_cases.interfaces.ticketing.issue_tracker_interface import IssueRejected
 from jira_telegram_bot.use_cases.interfaces.ticketing.issue_tracker_interface import IssueTrackerInterface
+from jira_telegram_bot.use_cases.interfaces.ticketing.issue_tracker_interface import TrackerUnavailable
 from jira_telegram_bot.use_cases.interfaces.ticketing.issue_tracker_interface import TransitionUnavailable
 from jira_telegram_bot.use_cases.interfaces.ticketing.messenger_interface import MessengerInterface
 from jira_telegram_bot.use_cases.interfaces.ticketing.people_directory_interface import PeopleDirectoryInterface
@@ -17,5 +18,6 @@ __all__ = [
     "MessengerInterface",
     "PeopleDirectoryInterface",
     "TicketRepositoryInterface",
+    "TrackerUnavailable",
     "TransitionUnavailable",
 ]

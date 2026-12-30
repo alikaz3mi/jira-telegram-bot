@@ -28,6 +28,21 @@ class TicketRepositoryInterface(ABC):
         """Return the ticket of a post; any message of an album finds it."""
 
     @abstractmethod
+    def join_post(self, ticket: Ticket, message_id: int) -> bool:
+        """Count another channel message to a ticket, so its thread leads there too.
+
+        Returns False when the message already belongs to a ticket.
+        """
+
+    @abstractmethod
+    def last_run(self, channel_id: int) -> Optional[datetime]:
+        """Return when the scheduled run of a channel last succeeded."""
+
+    @abstractmethod
+    def set_last_run(self, channel_id: int, moment: datetime) -> None:
+        """Remember a successful scheduled run."""
+
+    @abstractmethod
     def update(self, ticket: Ticket, **changes: Any) -> Ticket:
         """Apply changes to the stored ticket atomically and return the result."""
 
@@ -61,6 +76,10 @@ class TicketRepositoryInterface(ABC):
     @abstractmethod
     def recorded(self, chat_id: int, message_id: int) -> Optional[Tuple[Ticket, RecordedMessage]]:
         """Return a recorded Telegram message and its ticket."""
+
+    @abstractmethod
+    def pending_comments(self) -> List[Tuple[Ticket, RecordedMessage]]:
+        """Return messages whose comment Jira has not taken yet, oldest first."""
 
     @abstractmethod
     def messages(self, ticket: Ticket, jira_username: Optional[str], since: datetime) -> List[RecordedMessage]:

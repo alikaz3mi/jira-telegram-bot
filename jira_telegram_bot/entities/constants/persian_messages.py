@@ -226,6 +226,7 @@ EVENING_SUMMARY_INVITE = (
 
 # Channel tickets: thread messages. Every placeholder is escaped or built as
 # HTML by the caller.
+TICKET_POST_EDITED = "✏️ متن پیام ویرایش شد و {link} در جیرا به‌روز شد."
 TICKET_NO_TEXT = "پیام بدون متن"
 TICKET_CREATED = (
     "🎫 <b>تیکت ثبت شد:</b> {link}\n"
@@ -265,11 +266,14 @@ TICKET_ONLY_REVIEWER = "فقط تاییدکننده تیکت می‌تواند �
 TICKET_ONLY_MEMBERS = "برای این دستور باید با حساب شخصی خودتان پیام بدهید و در فهرست اعضا باشید."
 TICKET_NO_ASSIGNEE = "این تیکت مسئول ندارد. اول با /assign مسئول را تعیین کنید."
 TICKET_JIRA_FAILED = "⚠️ جیرا این تغییر را نپذیرفت و وضعیت تیکت عوض نشد."
+TICKET_JIRA_DOWN = "⚠️ جیرا فعلا جواب نمی‌دهد. چند دقیقه بعد دوباره همین کار را انجام دهید."
+TICKET_ASSIGN_LATER = "⏳ جیرا فعلا جواب نمی‌دهد. به محض وصل شدن، تیکت به {assignee} سپرده می‌شود."
 TICKET_STATUS = (
     "🎫 {link}\n{summary}\n\n"
     "وضعیت: {status}\n"
     "مسئول: {assignee}\n"
     "تاییدکننده: {reviewer}\n"
+    "زمان تخمینی رفع: {estimate}\n"
     "سررسید: {due_date}\n"
     "علت: {reason}"
 )
@@ -277,6 +281,13 @@ TICKET_STATUS_CHANGED = "📊 وضعیت {link} در جیرا از <b>{old}</b> 
 TICKET_DUE_CHANGED = "📅 سررسید {link}: {due_date}"
 TICKET_COMMENT = "💬 {author} در جیرا نوشت:\n\n{text}"
 TICKET_COMMENT_DIRECT = "💬 {author} روی {link} نوشت:\n\n{text}"
+TICKET_ESTIMATE_SET = "⏱ زمان تخمینی رفع: {time}\nآن موقع یادآوری می‌شود. برای تغییر: /eta"
+TICKET_ESTIMATE_USAGE = "زمان را بعد از دستور بنویسید، مثلا <code>/eta 2 ساعت دیگه</code> یا <code>/eta فردا ساعت 10</code>"
+TICKET_ESTIMATE_DUE = (
+    "⏰ {assignee} زمانی که برای رفع {link} گفته بودید رسید.\n"
+    "اگر رفع شده /fixed را بفرستید، وگرنه زمان تازه را بنویسید."
+)
+TICKET_ESTIMATE_DUE_DIRECT = "⏰ زمانی که برای رفع {link} گفته بودید رسید:\n{summary}"
 TICKET_OPEN_LIST = "🎫 <b>تیکت‌های باز: {count}</b>"
 TICKET_OPEN_NONE = "تیکت بازی وجود ندارد."
 TICKET_REMINDER = "⏰ <b>{count} تیکت هنوز باز است</b>"
@@ -289,12 +300,14 @@ TICKET_WAITING_OWNER = "منتظر تعیین مسئول"
 TICKET_WAITING_FIX = "منتظر رفع"
 TICKET_WAITING_REASON = "منتظر انتخاب علت"
 TICKET_WAITING_REVIEW = "منتظر تایید"
+TICKET_WAITING_ANSWER = "منتظر پاسخ پشتیبانی به سوال مسئول"
 TICKET_AGE_DAYS = "{count} روز"
 TICKET_AGE_HOURS = "{count} ساعت"
 TICKET_HELP = (
     "<b>دستورها را زیر همان تیکت بنویسید:</b>\n"
     "/status وضعیت تیکت\n"
     "/assign @username سپردن تیکت، بدون نام یعنی خودم\n"
+    "/eta فردا ساعت 10 زمان تخمینی رفع، فقط مسئول\n"
     "/fixed مشکل رفع شد، فقط مسئول\n"
     "/resolve تایید و بستن تیکت، فقط تاییدکننده\n"
     "/reopen هنوز مشکل دارد\n"
@@ -302,9 +315,15 @@ TICKET_HELP = (
 )
 
 # The menu Telegram shows when somebody types a slash in a ticket group.
+TICKET_PRIVATE_START = (
+    "سلام 👋 از این به بعد خبر تیکت‌های شما همین‌جا می‌آید: وقتی تیکتی به شما سپرده شود، "
+    "کسی روی آن نظر بدهد یا زمانی که برای رفع گفته‌اید برسد.\n"
+    "دستورهای تیکت را در گروه و زیر همان تیکت بنویسید."
+)
 TICKET_MENU = (
     ("status", "وضعیت تیکت"),
     ("assign", "سپردن تیکت، بدون نام یعنی خودم"),
+    ("eta", "زمان تخمینی رفع، مثلا: فردا ساعت 10"),
     ("fixed", "مشکل رفع شد (مسئول)"),
     ("resolve", "تایید و بستن تیکت (تاییدکننده)"),
     ("reopen", "هنوز مشکل دارد"),

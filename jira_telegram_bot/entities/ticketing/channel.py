@@ -25,15 +25,23 @@ class TicketChannel(BaseModel):
         description="Label that tells this channel apart; required when the project is shared",
     )
     reminder_cron: str = Field(
-        default="0 10,16 * * sat,sun,mon,tue,wed",
+        default="0 9-18 * * sat,sun,mon,tue,wed,thu",
         description="Five-field cron expression of the reminder run; name the weekdays",
     )
-    remind_after_hours: float = Field(default=4, ge=0, description="Quiet time before the first reminder")
+    remind_after_hours: float = Field(
+        default=1,
+        ge=0,
+        description="A ticket is included when whoever must act reported nothing for this long",
+    )
     max_reminded: int = Field(default=15, ge=1, description="Most tickets listed in one reminder")
     default_assignee: Optional[str] = Field(default=None, description="Jira username new tickets are given to")
     fallback_reviewer: Optional[str] = Field(
         default=None,
         description="Jira username who confirms when the poster has no Jira account",
+    )
+    anonymous_admin: Optional[str] = Field(
+        default=None,
+        description="Jira username a message sent as the group itself stands for; only group admins can send one",
     )
     managers: List[str] = Field(
         default_factory=list,

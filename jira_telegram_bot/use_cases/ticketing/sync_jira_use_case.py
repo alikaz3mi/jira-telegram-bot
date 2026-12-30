@@ -142,6 +142,7 @@ class SyncJiraUseCase:
         if issue.status != old.status:
             new = await self._apply_status(new, issue)
         if new.assignee != old.assignee:
+            new = self._tickets.update(new, estimate_at=None, waiting_since=None)
             await self._assign.announce(new)
         if new.due_date != old.due_date:
             due_date = escape(new.due_date or fa.TICKET_UNASSIGNED)
@@ -173,6 +174,8 @@ class SyncJiraUseCase:
                 fix_claimed_at=now if stage is TicketStage.REVIEW else None,
                 checked_until=None,
                 reason_asked=False,
+                estimate_at=None,
+                waiting_since=None,
             )
         await self._thread.say(ticket, text)
         if stage is TicketStage.REVIEW:

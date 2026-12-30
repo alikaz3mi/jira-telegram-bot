@@ -10,6 +10,7 @@ from jira_telegram_bot.entities.ticketing import Person
 from jira_telegram_bot.entities.ticketing import Ticket
 from jira_telegram_bot.use_cases.interfaces.ticketing import IssueTrackerInterface
 from jira_telegram_bot.use_cases.interfaces.ticketing import TicketRepositoryInterface
+from jira_telegram_bot.use_cases.interfaces.ticketing import TrackerUnavailable
 from jira_telegram_bot.use_cases.ticketing.ticket_thread import TicketThread
 
 
@@ -45,13 +46,40 @@ class AssignTicketUseCase:
         """
         try:
             await self._tracker.assign(ticket.issue_key, assignee.jira_username)
+        except TrackerUnavailable as error:
+            LOGGER.warning(f"{ticket.issue_key} is assigned to {assignee.jira_username} later: {error}")
+            first_try = ticket.pending_assignee != assignee.jira_username
+            ticket = self._tickets.update(ticket, pending_assignee=assignee.jira_username)
+            if first_try:
+                name = self._thread.mention(assignee.jira_username)
+                await self._thread.say(ticket, fa.TICKET_ASSIGN_LATER.format(assignee=name))
+            return ticket
         except Exception as error:
             LOGGER.error(f"Could not assign {ticket.issue_key} to {assignee.jira_username}: {error}")
             await self._thread.say(ticket, fa.TICKET_JIRA_FAILED)
-            return ticket
-        ticket = self._tickets.update(ticket, assignee=assignee.jira_username)
+            return self._tickets.update(ticket, pending_assignee=None)
+        ticket = self._tickets.update(
+            ticket,
+            assignee=assignee.jira_username,
+            pending_assignee=None,
+            estimate_at=None,
+            waiting_since=None,
+        )
         await self.announce(ticket)
         return ticket
+
+    async def retry_pending(self, ticket: Ticket) -> Ticket:
+        """Assign a ticket Jira could not take earlier, its lock held.
+
+        Args:
+            ticket: The ticket.
+
+        Returns:
+            The updated ticket.
+        """
+        if ticket.pending_assignee is None:
+            return ticket
+        return await self.execute(ticket, Person(jira_username=ticket.pending_assignee))
 
     async def announce(self, ticket: Ticket) -> None:
         """Tell the thread and the new assignee.

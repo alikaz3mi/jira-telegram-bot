@@ -16,6 +16,7 @@ from typing import Sequence
 from jira import JIRA
 from jira import Issue
 from jira import JIRAError
+from requests import RequestException
 
 from jira_telegram_bot import LOGGER
 from jira_telegram_bot.entities.ticketing import IssueComment
@@ -23,6 +24,7 @@ from jira_telegram_bot.entities.ticketing import IssueDraft
 from jira_telegram_bot.entities.ticketing import IssueSnapshot
 from jira_telegram_bot.use_cases.interfaces.ticketing import IssueRejected
 from jira_telegram_bot.use_cases.interfaces.ticketing import IssueTrackerInterface
+from jira_telegram_bot.use_cases.interfaces.ticketing import TrackerUnavailable
 from jira_telegram_bot.use_cases.interfaces.ticketing import TransitionUnavailable
 
 ROOT_CAUSE = "customfield_10601"
@@ -102,6 +104,18 @@ class JiraIssueTracker(IssueTrackerInterface):
         issues = await self._run(self._jira.search_issues, jql, maxResults=False, fields=FIELDS)
         return [self._snapshot(issue) for issue in issues]
 
+    async def revise(self, issue_key: str, before: IssueDraft, after: IssueDraft) -> Optional[IssueSnapshot]:
+        """Rewrite an issue; see the port. A summary or label changed by hand stays."""
+        issue = await self._run(self._jira.issue, issue_key, fields="summary,description,labels")
+        if _plain(issue.fields.description) != _plain(before.description):
+            return None
+        kept = [label for label in issue.fields.labels if label not in before.labels]
+        fields = {"description": after.description, "labels": list(dict.fromkeys(after.labels + kept))}
+        if issue.fields.summary == before.summary:
+            fields["summary"] = after.summary
+        await self._run(issue.update, fields=fields)
+        return await self.get(issue_key)
+
     async def attach(self, issue_key: str, filename: str, content: bytes) -> None:
         """Attach a file; see the port."""
         await self._run(self._jira.add_attachment, issue=issue_key, attachment=BytesIO(content), filename=filename)
@@ -117,7 +131,12 @@ class JiraIssueTracker(IssueTrackerInterface):
 
     async def assign(self, issue_key: str, jira_username: str) -> None:
         """Assign an issue; see the port."""
-        await self._run(self._jira.assign_issue, issue_key, jira_username)
+        await self._run(self._put_assignee, issue_key, jira_username)
+
+    def _put_assignee(self, issue_key: str, jira_username: str) -> None:
+        """Send the exact username; the library's own method settles for a similar one."""
+        url = self._jira._get_latest_url(f"issue/{issue_key}/assignee")
+        self._jira._session.put(url, json={"name": jira_username})
 
     async def move(self, issue_key: str, statuses: Sequence[str]) -> str:
         """Move an issue; see the port.
@@ -151,8 +170,15 @@ class JiraIssueTracker(IssueTrackerInterface):
 
     @staticmethod
     async def _run(call: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
-        """Run a blocking call in a thread."""
-        return await asyncio.to_thread(call, *args, **kwargs)
+        """Run a blocking call in a thread and tell a refusal from an outage."""
+        try:
+            return await asyncio.to_thread(call, *args, **kwargs)
+        except JIRAError as error:
+            if error.status_code in range(400, 500) and error.status_code not in (408, 429):
+                raise
+            raise TrackerUnavailable(f"Jira answered {error.status_code}") from error
+        except RequestException as error:
+            raise TrackerUnavailable(f"Jira unreachable: {type(error).__name__}") from error
 
     @staticmethod
     def _names(error: JIRAError, field: str) -> bool:
@@ -193,3 +219,8 @@ class JiraIssueTracker(IssueTrackerInterface):
                 key=lambda comment: comment.comment_id,
             ),
         )
+
+
+def _plain(text: Optional[str]) -> str:
+    """Drop the differences Jira itself makes to line ends and trailing spaces."""
+    return "\n".join(line.rstrip() for line in (text or "").splitlines()).strip()

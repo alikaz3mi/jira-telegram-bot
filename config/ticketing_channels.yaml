@@ -5,6 +5,9 @@
 # The discussion group is the one linked to the channel in Telegram, so it is
 # not configured here. The bot must be an admin of both.
 # Channels that share a project each need their own label.
+# reminder_cron: every hour, 09:00 to 18:00, Saturday to Thursday. Only tickets are
+# listed whose assignee (or poster, when it waits for confirmation) wrote nothing
+# for remind_after_hours, and whose estimated time has not come yet.
 # Name the weekdays in reminder_cron: APScheduler counts 0 as Monday.
 
 timezone: Asia/Tehran
@@ -21,27 +24,26 @@ team:
   z_lotfian: [زهرا لطفیان, لطفیان]
   a_bahrami: [آسیه بهرامی, بهرامی]
   e_taghinezhad: [عرفان تقی‌نژاد, تقی‌نژاد, تقی نژاد]
-  a_janloo: [علی محمودجانلو, محمودجانلو, جانلو]
-  m_saeedi: [مهدی سعیدی, سعیدی]
 
 channels:
   - name: support.parschat
     chat_id: -1002309379531
     project_key: PARSCHAT
     label: support.parschat
-    reminder_cron: "0 10,16 * * sat,sun,mon,tue,wed"
-    remind_after_hours: 4
+    reminder_cron: "0 9-18 * * sat,sun,mon,tue,wed,thu"
+    remind_after_hours: 1
     default_assignee: null
     fallback_reviewer: null
     managers: [a_kazemi, m_Mousavi, m.esalati]
+    anonymous_admin: a_kazemi    # who a message sent as the group itself stands for
 
   - name: social.parschat
-    enabled: false             # switch on once chat_id is known
-    chat_id: null
+    chat_id: -1005808698671
     project_key: PARSCHAT
     label: social.parschat
-    reminder_cron: "0 10,16 * * sat,sun,mon,tue,wed"
-    remind_after_hours: 4
+    reminder_cron: "0 9-18 * * sat,sun,mon,tue,wed,thu"
+    remind_after_hours: 1
     default_assignee: null
     fallback_reviewer: null
     managers: [a_kazemi, a_bahrami]
+    anonymous_admin: a_kazemi

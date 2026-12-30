@@ -16,6 +16,8 @@ from jira_telegram_bot.use_cases.interfaces.ticketing import MessengerInterface
 from jira_telegram_bot.use_cases.interfaces.ticketing import PeopleDirectoryInterface
 from jira_telegram_bot.use_cases.interfaces.ticketing import TicketRepositoryInterface
 from jira_telegram_bot.use_cases.ticketing.assign_ticket_use_case import AssignTicketUseCase
+from jira_telegram_bot.use_cases.ticketing.estimate_use_case import EstimateUseCase
+from jira_telegram_bot.use_cases.ticketing.message_author import MessageAuthor
 from jira_telegram_bot.use_cases.ticketing.resolve_ticket_use_case import ResolveTicketUseCase
 from jira_telegram_bot.use_cases.ticketing.ticket_list import ticket_line
 from jira_telegram_bot.use_cases.ticketing.ticket_locks import TicketLocks
@@ -26,6 +28,7 @@ ALIASES = {
     "open": "open",
     "status": "status",
     "assign": "assign",
+    "eta": "eta",
     "fixed": "fixed",
     "review": "fixed",
     "resolve": "resolve",
@@ -47,9 +50,11 @@ class HandleCommandUseCase:
         tickets: TicketRepositoryInterface,
         messenger: MessengerInterface,
         people: PeopleDirectoryInterface,
+        authors: MessageAuthor,
         thread: TicketThread,
         resolve: ResolveTicketUseCase,
         assign: AssignTicketUseCase,
+        estimate: EstimateUseCase,
         locks: TicketLocks,
     ) -> None:
         """Keep the collaborators.
@@ -58,17 +63,21 @@ class HandleCommandUseCase:
             tickets: Ticket store.
             messenger: Telegram.
             people: Team members.
+            authors: Finds out who wrote a message.
             thread: Thread writer.
             resolve: The two resolve steps.
             assign: Assignment.
+            estimate: Promised times.
             locks: One lock per ticket.
         """
         self._tickets = tickets
         self._messenger = messenger
         self._people = people
+        self._authors = authors
         self._thread = thread
         self._resolve = resolve
         self._assign = assign
+        self._estimate = estimate
         self._locks = locks
 
     async def execute(self, message: ThreadMessage, bot_username: str) -> bool:
@@ -122,12 +131,14 @@ class HandleCommandUseCase:
         if command == "status":
             await self._thread.say(ticket, self._status(ticket))
             return
-        actor = self._people.identify(message.author)
-        if message.anonymous or not actor.jira_username:
+        actor = self._authors.of(message, ticket)
+        if not actor.jira_username:
             await self._thread.say(ticket, fa.TICKET_ONLY_MEMBERS)
             return
         if command == "assign":
             await self._run_assign(ticket, message, argument, actor)
+        elif command == "eta":
+            await self._estimate.set(ticket, argument, actor, message.sent_at)
         elif command == "fixed":
             await self._resolve.report_fixed(ticket, actor)
         elif command == "resolve":
@@ -160,6 +171,7 @@ class HandleCommandUseCase:
             status=escape(ticket.status),
             assignee=self._thread.mention(ticket.assignee),
             reviewer=self._thread.mention(ticket.reviewer),
+            estimate=self._estimate.written(ticket),
             due_date=escape(ticket.due_date or fa.TICKET_UNASSIGNED),
             reason=escape(ticket.root_cause or fa.TICKET_UNASSIGNED),
         )

@@ -25,8 +25,10 @@ from jira_telegram_bot.adapters.ticketing.sqlite_ticket_repository import Sqlite
 from jira_telegram_bot.adapters.ticketing.user_config_directory import UserConfigDirectory
 from jira_telegram_bot.entities.ticketing import TicketRouting
 from jira_telegram_bot.entities.ticketing import TicketStage
+from jira_telegram_bot.frameworks.scheduler.ap_scheduler_service import APSchedulerService
 from jira_telegram_bot.frameworks.ticketing import ticketing_bot
 from jira_telegram_bot.frameworks.ticketing.container import build_container
+from jira_telegram_bot.frameworks.ticketing.review_schedule import ReviewSchedule
 from jira_telegram_bot.frameworks.ticketing.ticketing_bot import TicketingBot
 from jira_telegram_bot.settings.ticketing_settings import TicketingSettings
 from jira_telegram_bot.use_cases.interfaces.ticketing import DecisionModelInterface
@@ -34,6 +36,7 @@ from jira_telegram_bot.use_cases.interfaces.ticketing import IssueTrackerInterfa
 from jira_telegram_bot.use_cases.interfaces.ticketing import MessengerInterface
 from jira_telegram_bot.use_cases.interfaces.ticketing import PeopleDirectoryInterface
 from jira_telegram_bot.use_cases.interfaces.ticketing import TicketRepositoryInterface
+from jira_telegram_bot.use_cases.interfaces.ticketing import TrackerUnavailable
 from jira_telegram_bot.use_cases.ticketing.handle_command_use_case import ALIASES
 from jira_telegram_bot.use_cases.ticketing.review_open_tickets_use_case import ReviewOpenTicketsUseCase
 from tests.unit_tests.ticketing.fakes import DEVELOPER
@@ -376,7 +379,7 @@ class ResolveTest(TicketingFlowTest):
         await self.test_task_without_reason_field_goes_straight_to_review()
         self.tracker.down = True
         await self.write(POSTER, "/resolve")
-        self.assertIn("نپذیرفت", self.last["text"])
+        self.assertIn("فعلا جواب نمی‌دهد", self.last["text"])
         self.assertEqual(self.tickets.by_issue("PARSCHAT-1").stage, TicketStage.REVIEW)
 
     async def test_command_for_another_bot_is_left_alone(self) -> None:
@@ -414,8 +417,9 @@ class ScheduleTest(TicketingFlowTest):
         await self.write(DEVELOPER, "دارم بررسی می‌کنم")
         self.decisions.probability = 0.84
         await self.run_schedule()
+        asked = len(self.decisions.states)
         await self.run_schedule()
-        self.assertEqual(len(self.decisions.states), 1)
+        self.assertEqual(len(self.decisions.states), asked)
         self.assertEqual(self.tickets.by_issue("PARSCHAT-1").stage, TicketStage.OPEN)
         self.assertFalse(any(message["buttons"] for message in self.messenger.sent))
 
@@ -515,6 +519,131 @@ class AutoAssignTest(TicketingFlowTest):
         self.assertEqual(self.issue.assignee, "dev")
 
 
+class EstimateTest(TicketingFlowTest):
+    @property
+    def ticket(self):
+        return self.tickets.by_issue("PARSCHAT-1")
+
+    async def promise(self, text: str = "تا ۲ ساعت دیگه درست میشه") -> None:
+        await self.open_bug()
+        self.clock = datetime.now(timezone.utc) - timedelta(minutes=5)
+        self.decisions.probability = 0.95
+        await self.write(DEVELOPER, text)
+
+    def come_due(self) -> None:
+        self.tickets.update(self.ticket, estimate_at=datetime.now(timezone.utc) - timedelta(minutes=1))
+
+    async def test_promise_is_kept_repeated_and_notified_once(self) -> None:
+        await self.promise()
+        left = self.ticket.estimate_at - datetime.now(timezone.utc)
+        self.assertAlmostEqual(left.total_seconds(), 7200, delta=60)
+        self.assertIn("زمان تخمینی", self.last["text"])
+        await self.bot.sync_job()
+        self.messenger.sent.clear()
+        self.messenger.direct.clear()
+        self.come_due()
+        await self.bot.sync_job()
+        await self.bot.sync_job()
+        self.assertEqual(len(self.messenger.sent), 1)
+        self.assertIn("@Devel", self.last["text"])
+        self.assertEqual([number for number, _ in self.messenger.direct], [DEVELOPER])
+
+    async def test_no_reminder_before_the_promised_time(self) -> None:
+        await self.promise("فردا درست میشه")
+        self.decisions.probability = 0
+        self.messenger.sent.clear()
+        with patch.object(self.container[TicketRouting].channels[0], "remind_after_hours", 0):
+            await self.run_schedule()
+            self.assertEqual(self.messenger.sent, [])
+            self.come_due()
+            await self.run_schedule()
+        self.assertIn("@Devel", self.last["text"])
+
+    async def test_only_the_assignees_promise_counts(self) -> None:
+        await self.open_bug()
+        self.decisions.probability = 0.95
+        await self.write(POSTER, "تا ۲ ساعت دیگه لازم داریم")
+        self.assertIsNone(self.ticket.estimate_at)
+        self.decisions.probability = 0.55
+        await self.write(DEVELOPER, "۳ ساعت روی این کار کردم")
+        self.assertIsNone(self.ticket.estimate_at)
+
+    async def test_eta_command(self) -> None:
+        await self.open_bug()
+        self.clock = datetime.now(timezone.utc) - timedelta(minutes=5)
+        await self.write(POSTER, "/eta ۲ ساعت دیگه")
+        await self.write(DEVELOPER, "/eta به زودی")
+        self.assertIsNone(self.ticket.estimate_at)
+        await self.write(DEVELOPER, "/eta ۲ روز دیگه")
+        self.assertIsNotNone(self.ticket.estimate_at)
+        await self.write(MANAGER, "/assign")
+        self.assertIsNone(self.ticket.estimate_at)
+
+    async def test_fixed_ticket_forgets_the_promise(self) -> None:
+        await self.promise()
+        await self.write(DEVELOPER, "/fixed")
+        await self.tap(DEVELOPER, self.last["buttons"][0][1])
+        self.assertIsNone(self.ticket.estimate_at)
+
+    async def test_fresh_report_silences_the_hourly_reminder(self) -> None:
+        await self.open_bug()
+        await self.run_schedule()
+        self.assertIn("@Devel", self.last["text"])
+        self.messenger.sent.clear()
+        self.clock = datetime.now(timezone.utc) - timedelta(minutes=30)
+        await self.write(DEVELOPER, "دارم بررسی می‌کنم")
+        await self.run_schedule()
+        self.assertEqual(self.messenger.sent, [])
+
+
+class QuestionTest(TicketingFlowTest):
+    @property
+    def ticket(self):
+        return self.tickets.by_issue("PARSCHAT-1")
+
+    async def ask(self) -> None:
+        await self.open_bug()
+        self.decisions.answers["waiting"] = 0.9
+        await self.write(DEVELOPER, "رمز اشتباه است، دوباره بپرسید")
+
+    async def test_poster_is_reminded_while_the_assignee_waits(self) -> None:
+        await self.ask()
+        await self.run_schedule()
+        self.assertIn("@Support205", self.last["text"])
+        self.assertNotIn("@Devel", self.last["text"])
+        self.assertIn("منتظر پاسخ", self.last["text"])
+
+    async def test_answer_hands_the_reminder_back(self) -> None:
+        await self.ask()
+        await self.write(STRANGER, "رمز تازه را فرستادم")
+        self.assertIsNone(self.ticket.waiting_since)
+        await self.run_schedule()
+        self.assertIn("@Devel", self.last["text"])
+
+    async def test_colleague_does_not_answer_for_support(self) -> None:
+        await self.ask()
+        await self.write(MANAGER, "من هم همین را دیدم")
+        self.assertIsNotNone(self.ticket.waiting_since)
+
+    async def test_assignee_who_goes_on_waits_no_longer(self) -> None:
+        await self.ask()
+        self.decisions.answers["waiting"] = 0.1
+        await self.write(DEVELOPER, "پیدا کردم، لازم نیست")
+        self.assertIsNone(self.ticket.waiting_since)
+
+    async def test_question_missed_during_an_outage_is_found_by_the_schedule(self) -> None:
+        await self.open_bug()
+        self.decisions.down = True
+        await self.write(DEVELOPER, "رمز اشتباه است، دوباره بپرسید")
+        self.decisions.down = False
+        self.decisions.answers["waiting"] = 0.9
+        await self.run_schedule()
+        self.assertIn("@Support205", self.last["text"])
+        asked = len(self.decisions.states)
+        await self.run_schedule()
+        self.assertEqual(len(self.decisions.states), asked)
+
+
 class JobsTest(TicketingFlowTest):
     async def test_start_schedules_the_sync_and_every_enabled_channel(self) -> None:
         info = AsyncMock(return_value=WebhookInfo(url="", has_custom_certificate=False, pending_update_count=0))
@@ -535,8 +664,290 @@ class JobsTest(TicketingFlowTest):
         await self.bot.stop_jobs(self.bot.application)
         self.assertEqual(set(jobs), {"ticketing-sync", "ticketing-review-support", "ticketing-review-social"})
         run = jobs["ticketing-review-support"]
-        self.assertIn(run.hour, (10, 16))
-        self.assertIn(run.strftime("%a"), ("Sat", "Sun", "Mon", "Tue", "Wed"))
+        self.assertIn(run.hour, range(9, 19))
+        self.assertNotEqual(run.strftime("%a"), "Fri")
+
+
+class EditedPostTest(TicketingFlowTest):
+    async def edit(self, text: str, message_id: int = 100, **extra: object) -> None:
+        body = {"text": text} if "photo" not in extra else {"caption": text}
+        await self.feed(
+            edited_channel_post={
+                "message_id": message_id,
+                "date": self.tick(),
+                "edit_date": self.tick(),
+                "chat": {"id": SUPPORT_CHANNEL, "type": "channel", "title": "c"},
+                **body,
+                **extra,
+            },
+        )
+
+    @staticmethod
+    def photo(name: str) -> dict:
+        size = {"file_id": name, "file_unique_id": name, "width": 1, "height": 1}
+        return {"media_group_id": "g", "photo": [size]}
+
+    async def test_edit_updates_the_issue_and_tells_the_thread(self) -> None:
+        await self.open_bug()
+        await self.edit("#BUG\nدکمه خرید کار نمی‌کند")
+        self.assertEqual(self.issue.summary, "دکمه خرید کار نمی‌کند")
+        self.assertIn("دکمه خرید", self.tracker.drafts[0].description)
+        self.assertEqual(len(self.messenger.sent), 1)
+        await self.edit("#BUG\nدکمه خرید کار نمی‌کند")
+        await self.bot.sync_job()
+        self.assertEqual(len(self.messenger.sent), 1)
+
+    async def test_description_changed_in_jira_is_not_overwritten(self) -> None:
+        await self.open_bug()
+        self.tracker.rewritten = True
+        await self.edit("متن تازه پست")
+        self.assertIn("متن تازه پست", self.issue.comments[-1].body)
+        self.assertEqual(self.issue.summary, "ویجت پشتیبانی پنل فعال نیست")
+
+    async def test_text_moved_to_the_second_photo_moves_the_thread(self) -> None:
+        with patch.object(ticketing_bot, "ALBUM_WAIT_SECONDS", 0.01):
+            await self.post("#BUG\nمتن اول پست", message_id=100, **self.photo("a"))
+            await self.post("", message_id=101, **self.photo("b"))
+            await asyncio.sleep(0.1)
+        await self.forward(message_id=100, group_message=7)
+        await self.forward(message_id=101, group_message=8)
+        self.messenger.sent.clear()
+        await self.edit("#BUG\nمتن دوم پست", message_id=101, **self.photo("b"))
+        self.assertEqual(self.last["reply_to"], 8)
+        self.assertIn("PARSCHAT-1", self.last["text"])
+        self.assertEqual(self.issue.summary, "متن دوم پست")
+        self.assertIn("/101\n", self.tracker.drafts[0].description)
+        await self.write(DEVELOPER, "/assign", thread=8)
+        self.assertEqual(self.last["reply_to"], 8)
+
+    async def test_edit_while_the_album_is_collected(self) -> None:
+        with patch.object(ticketing_bot, "ALBUM_WAIT_SECONDS", 0.05):
+            await self.post("متن اول پست", message_id=100, **self.photo("a"))
+            await self.edit("متن دوم پست", message_id=100, **self.photo("a"))
+            await asyncio.sleep(0.15)
+        self.assertEqual(self.tracker.drafts[0].summary, "متن دوم پست")
+
+    async def test_edit_before_jira_answered(self) -> None:
+        self.tracker.down = True
+        await self.post("متن اول پست")
+        await self.edit("متن دوم پست")
+        self.tracker.down = False
+        await self.bot.sync_job()
+        self.assertEqual(self.tracker.drafts[0].summary, "متن دوم پست")
+
+
+class AnonymousAdminTest(TicketingFlowTest):
+    AS_GROUP = {"sender_chat": {"id": SUPPORT_GROUP, "type": "supergroup", "title": "g"}}
+
+    async def asyncSetUp(self) -> None:
+        await super().asyncSetUp()
+        self.container[TicketRouting].channels[0].anonymous_admin = "boss"
+        await self.post(BUG_TEXT)
+        await self.forward()
+        self.messenger.sent.clear()
+
+    async def test_assign_command_written_as_the_group(self) -> None:
+        await self.write(STRANGER, "/assign@ticket_bot @Devel", **self.AS_GROUP)
+        self.assertEqual(self.issue.assignee, "dev")
+
+    async def test_mention_written_as_the_group(self) -> None:
+        await self.write(STRANGER, "@Devel", **self.AS_GROUP)
+        self.assertEqual(self.issue.assignee, "dev")
+        self.assertIn("[~boss]", self.issue.comments[0].body)
+
+    async def test_writing_as_another_channel_gives_no_rights(self) -> None:
+        other = {"sender_chat": {"id": -1077, "type": "channel", "title": "x"}}
+        await self.write(STRANGER, "/assign @Devel", **other)
+        self.assertIsNone(self.issue.assignee)
+
+
+class JiraOutageTest(TicketingFlowTest):
+    async def test_comment_and_assignment_wait_for_jira(self) -> None:
+        await self.post(BUG_TEXT)
+        await self.forward()
+        self.messenger.sent.clear()
+        self.tracker.down = True
+        await self.write(POSTER, "لطفا پیگیری کنید @Devel")
+        await self.bot.sync_job()
+        await self.bot.sync_job()
+        self.assertEqual(len(self.messenger.sent), 1)
+        self.assertIn("به محض وصل شدن", self.last["text"])
+        self.tracker.down = False
+        await self.bot.sync_job()
+        await self.bot.sync_job()
+        self.assertEqual(self.issue.assignee, "dev")
+        self.assertEqual(len(self.issue.comments), 1)
+        self.assertIn("سپرده شد", self.last["text"])
+        self.assertEqual(len(self.messenger.sent), 2)
+
+    async def test_comment_whose_answer_was_lost_is_not_doubled(self) -> None:
+        await self.open_bug()
+        original = self.tracker.add_comment
+
+        async def added_but_timed_out(issue_key, body):
+            await original(issue_key, body)
+            raise TrackerUnavailable("504")
+
+        self.tracker.add_comment = added_but_timed_out
+        await self.write(POSTER, "یک توضیح")
+        self.tracker.add_comment = original
+        await self.bot.sync_job()
+        self.assertEqual(len(self.issue.comments), 1)
+
+    async def test_refused_comment_does_not_block_the_rest(self) -> None:
+        await self.open_bug()
+        self.tracker.down = True
+        await self.write(POSTER, "اول")
+        await self.write(POSTER, "دوم")
+        self.tracker.down = False
+        original = self.tracker.add_comment
+
+        async def refuses_first(issue_key, body):
+            if "اول" in body:
+                raise ValueError("400")
+            return await original(issue_key, body)
+
+        self.tracker.add_comment = refuses_first
+        await self.bot.sync_job()
+        await self.bot.sync_job()
+        self.assertEqual(len(self.issue.comments), 1)
+        self.assertEqual(self.tickets.pending_comments(), [])
+
+    async def test_reminder_is_sent_while_jira_is_down(self) -> None:
+        await self.open_bug()
+        self.tracker.down = True
+        await self.run_schedule()
+        self.assertIn("@Devel", self.last["text"])
+
+
+class ChannelReplyTest(TicketingFlowTest):
+    async def reply(self, text: str, message_id: int = 101, to: int = 100, kind: str = "channel_post") -> None:
+        chat = {"id": SUPPORT_CHANNEL, "type": "channel", "title": "c"}
+        await self.feed(
+            **{
+                kind: {
+                    "message_id": message_id,
+                    "date": self.tick(),
+                    "edit_date": self.tick(),
+                    "chat": chat,
+                    "sender_chat": chat,
+                    "from": {"id": DEVELOPER, "is_bot": False, "first_name": "D", "username": "Devel"},
+                    "reply_to_message": {"message_id": to, "date": 1, "chat": chat, "text": "x"},
+                    "text": text,
+                },
+            },
+        )
+
+    async def test_reply_is_a_comment_and_an_answer(self) -> None:
+        await self.post(BUG_TEXT)
+        await self.forward()
+        await self.reply("رمز کاربر اشتباه است")
+        await self.reply("رمز کاربر اشتباه است")
+        self.assertEqual(len(self.tracker.drafts), 1)
+        self.assertEqual(len(self.issue.comments), 1)
+        self.assertIn("[~dev]", self.issue.comments[0].body)
+        self.assertEqual(self.issue.assignee, "dev")
+
+    async def test_thread_and_replies_of_a_reply_lead_to_the_ticket(self) -> None:
+        await self.post(BUG_TEXT)
+        await self.reply("اول")
+        await self.reply("دوم", message_id=102, to=101)
+        await self.forward(message_id=101, group_message=9)
+        await self.write(POSTER, "سوم", thread=9)
+        self.assertEqual(len(self.issue.comments), 3)
+
+    async def test_edited_reply_changes_its_comment_not_the_ticket(self) -> None:
+        await self.post(BUG_TEXT)
+        await self.reply("قبل")
+        await self.reply("بعد", kind="edited_channel_post")
+        self.assertIn("بعد", self.issue.comments[0].body)
+        self.assertEqual(self.issue.summary, "ویجت پشتیبانی پنل فعال نیست")
+
+    async def test_reply_to_an_unknown_post_is_a_ticket(self) -> None:
+        await self.reply("خطای تازه در پنل", to=55)
+        self.assertEqual(len(self.tracker.drafts), 1)
+
+    async def test_reply_before_the_issue_exists_is_kept(self) -> None:
+        self.tracker.down = True
+        await self.post(BUG_TEXT)
+        await self.reply("جواب")
+        self.tracker.down = False
+        await self.bot.sync_job()
+        self.assertEqual(len(self.issue.comments), 1)
+
+
+class RepeatTest(TicketingFlowTest):
+    async def asyncSetUp(self) -> None:
+        await super().asyncSetUp()
+        self.schedule = self.container[ReviewSchedule]
+        self.channel = self.container[TicketRouting].channels[0]
+        self.planned = []
+
+        async def once(job, run_at, name):
+            self.planned.append((job, run_at - datetime.now(timezone.utc)))
+
+        self.container[APSchedulerService].schedule_once = once
+        await self.open_bug()
+
+    async def test_undelivered_reminder_is_sent_15_minutes_later(self) -> None:
+        with patch.object(self.messenger, "send", new=AsyncMock(return_value=False)):
+            await self.schedule.run(self.channel)
+        job, delay = self.planned.pop()
+        self.assertAlmostEqual(delay.total_seconds(), 900, delta=5)
+        self.assertEqual(self.messenger.sent, [])
+        await job()
+        self.assertEqual(len(self.messenger.sent), 1)
+        self.assertEqual(self.planned, [])
+
+    async def test_delivered_reminder_is_not_repeated_with_the_rest(self) -> None:
+        self.tracker.down = True
+        await self.schedule.run(self.channel)
+        self.assertEqual(len(self.messenger.sent), 1)
+        self.tracker.down = False
+        await self.planned.pop()[0]()
+        self.assertEqual(len(self.messenger.sent), 1)
+        self.assertEqual(self.planned, [])
+
+    async def test_gives_up_after_four_repeats(self) -> None:
+        self.tracker.down = True
+        await self.schedule.run(self.channel)
+        repeats = 0
+        while self.planned:
+            repeats += 1
+            await self.planned.pop()[0]()
+        self.assertEqual(repeats, 4)
+        self.assertEqual(len(self.messenger.sent), 1)
+
+    async def test_unexpected_error_is_repeated_too(self) -> None:
+        with patch.object(self.tickets, "unresolved", side_effect=OSError("disk")):
+            await self.schedule.run(self.channel)
+        self.assertEqual(len(self.planned), 1)
+
+    async def test_run_missed_while_the_bot_was_off(self) -> None:
+        now = datetime(2026, 12, 30, 9, 20, tzinfo=timezone.utc)
+        self.assertFalse(self.schedule._missed(self.channel, now))
+        self.tickets.set_last_run(SUPPORT_CHANNEL, now - timedelta(minutes=80))
+        self.assertTrue(self.schedule._missed(self.channel, now))
+        self.tickets.set_last_run(SUPPORT_CHANNEL, now - timedelta(minutes=50))
+        self.assertFalse(self.schedule._missed(self.channel, now))
+        friday = datetime(2027, 1, 1, 9, 20, tzinfo=timezone.utc)
+        self.assertFalse(self.schedule._missed(self.channel, friday))
+
+
+class PrivateChatTest(TicketingFlowTest):
+    async def test_start_is_answered_and_creates_nothing(self) -> None:
+        with patch.object(Bot, "send_message", new=AsyncMock()) as answer:
+            await self.feed(
+                message={
+                    "message_id": 1,
+                    "date": self.tick(),
+                    "chat": {"id": POSTER, "type": "private", "first_name": "S"},
+                    "from": {"id": POSTER, "is_bot": False, "first_name": "S"},
+                    "text": "/start",
+                },
+            )
+        answer.assert_awaited_once()
+        self.assertEqual(self.tracker.drafts, [])
 
 
 class SyncTest(TicketingFlowTest):

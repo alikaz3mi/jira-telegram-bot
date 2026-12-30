@@ -13,6 +13,10 @@ from jira_telegram_bot.entities.ticketing import IssueDraft
 from jira_telegram_bot.entities.ticketing import IssueSnapshot
 
 
+class TrackerUnavailable(Exception):
+    """The tracker did not answer properly; the same request may work in a minute."""
+
+
 class IssueRejected(Exception):
     """The tracker understood the issue and will not accept it; trying again cannot help."""
 
@@ -22,7 +26,7 @@ class TransitionUnavailable(Exception):
 
 
 class IssueTrackerInterface(ABC):
-    """Reads and changes issues."""
+    """Reads and changes issues. Every method may raise ``TrackerUnavailable``."""
 
     @abstractmethod
     async def create(self, draft: IssueDraft) -> IssueSnapshot:
@@ -44,6 +48,20 @@ class IssueTrackerInterface(ABC):
     @abstractmethod
     async def updated_within(self, project_keys: Sequence[str], label: str, minutes: int) -> List[IssueSnapshot]:
         """Return labelled issues changed in the last minutes."""
+
+    @abstractmethod
+    async def revise(self, issue_key: str, before: IssueDraft, after: IssueDraft) -> Optional[IssueSnapshot]:
+        """Rewrite an issue after its post was edited.
+
+        Args:
+            issue_key: The issue.
+            before: The draft it was created from.
+            after: The draft of the edited post.
+
+        Returns:
+            The issue, or None when somebody has changed the description in
+            the tracker; then nothing is overwritten.
+        """
 
     @abstractmethod
     async def attach(self, issue_key: str, filename: str, content: bytes) -> None:

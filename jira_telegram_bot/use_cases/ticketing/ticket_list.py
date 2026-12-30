@@ -8,7 +8,7 @@ from html import escape
 from jira_telegram_bot.entities.constants import persian_messages as fa
 from jira_telegram_bot.entities.ticketing import Ticket
 from jira_telegram_bot.entities.ticketing import TicketStage
-from jira_telegram_bot.use_cases.ticketing.create_ticket_use_case import post_link
+from jira_telegram_bot.use_cases.ticketing.issue_draft import post_link
 from jira_telegram_bot.use_cases.ticketing.post_text import shorten
 
 
@@ -25,6 +25,8 @@ def waiting_for(ticket: Ticket) -> str:
         return fa.TICKET_WAITING_REASON
     if ticket.stage is TicketStage.REVIEW:
         return fa.TICKET_WAITING_REVIEW
+    if ticket.waiting_since:
+        return fa.TICKET_WAITING_ANSWER
     return fa.TICKET_WAITING_FIX if ticket.assignee else fa.TICKET_WAITING_OWNER
 
 

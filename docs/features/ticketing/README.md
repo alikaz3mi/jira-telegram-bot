@@ -21,8 +21,14 @@ fix.
    the options Jira offers on that issue, then moves it to Review. Issue types
    without the Root Cause field skip the question.
 4. **Confirmed (poster).** `/resolve` moves it to Done. `/reopen` sends it back.
-5. **Schedule.** At each `reminder_cron`, the bot reads Jira, lets the decision
-   model judge the conversation, then sends one reminder per group.
+   When the assignee writes a time in the thread («تا فردا ظهر»، «2 ساعت دیگه»),
+   the bot repeats it, stays quiet until then and notifies them when it comes.
+   Code reads the time; Jev decides whether it is a promise.
+5. **Schedule.** Every hour from 09:00 to 18:00, Saturday to Thursday, the bot reads Jira, lets the decision
+   model judge the conversation, then sends one reminder per group. A ticket is
+   listed when whoever must act has written nothing for an hour. That is the
+   assignee, but the poster while a fix waits for confirmation or while Jev
+   finds that the assignee asked something support has not answered.
 
 ## Commands, written under the ticket
 
@@ -30,6 +36,7 @@ fix.
 |---|---|---|
 | `/status` | anyone | Current state |
 | `/assign @user`, `/assign` | team members | Assign to someone, or to yourself |
+| `/eta فردا ساعت 10` | assignee | Estimated time of the fix |
 | `/fixed` (`/review`) | assignee | Root cause, then Review |
 | `/resolve` (`/done`) | poster | Done |
 | `/reopen` | assignee or poster | Back to To Do |
@@ -72,6 +79,26 @@ Channels: `config/ticketing_channels.yaml`. Environment:
 | `TICKETING_OPENAI_API_KEY` | Third route; `OPENAI_TOKEN` is used when unset |
 | `TICKETING_GAPGPT_MODEL`, `TICKETING_OPENROUTER_MODEL` | Model ids, if a provider renames Jev |
 | `TICKETING_DECISION_THRESHOLD` | Default 0.85 |
+
+### When a scheduled run fails
+
+It is repeated after 15 minutes, up to four times or until the next regular
+run. A reminder that was delivered is not sent again. A run missed because the
+bot was off is made up for when it starts within the hour.
+
+### Replies in the channel
+
+A channel post that replies to the post of a ticket becomes a comment there,
+not a ticket of its own.
+
+### Writing as the group
+
+Telegram does not say which admin wrote as the group. `anonymous_admin` in the
+channel file names the person such messages count as, for commands as well.
+
+### Private messages
+
+Everybody presses Start once on the ticket bot. Until then the main bot is tried.
 
 ### Adding a channel
 

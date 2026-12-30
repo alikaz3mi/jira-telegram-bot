@@ -99,9 +99,9 @@ class AutoAssignUseCase:
             return ticket
         by_handle = self._mentioned(text, mentioned)
         target = by_handle or self._named(text)
-        if target and same_user(target, ticket.assignee):
+        if target and same_user(target, ticket.pending_assignee or ticket.assignee):
             return ticket
-        if target and ((by_handle and not ticket.assignee) or await self._handed_over(ticket, text, target)):
+        if target and ((by_handle and not (ticket.assignee or ticket.pending_assignee)) or await self._handed_over(ticket, text, target)):
             return await self._give(ticket, target)
         return await self._first_answer(ticket, author)
 
@@ -116,6 +116,7 @@ class AutoAssignUseCase:
         """
         if ticket.issue_key is None or ticket.stage is not TicketStage.OPEN:
             return ticket
+        ticket = await self._assign.retry_pending(ticket)
         for message in self._tickets.messages(ticket, None, ticket.stage_since):
             if not ticket.assignee:
                 ticket = await self._first_answer(ticket, message.jira_username)
@@ -124,7 +125,7 @@ class AutoAssignUseCase:
     async def _first_answer(self, ticket: Ticket, author: Optional[str]) -> Ticket:
         """Give an unassigned ticket to the team member who answered; the poster is not an answer."""
         member = self._member(author)
-        if ticket.assignee or member is None or same_user(member, ticket.post.author.jira_username):
+        if ticket.assignee or ticket.pending_assignee or member is None or same_user(member, ticket.post.author.jira_username):
             return ticket
         return await self._give(ticket, member)
 

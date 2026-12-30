@@ -33,16 +33,31 @@ class Ticket(BaseModel):
     stage: TicketStage = Field(default=TicketStage.PENDING, description="Stage derived from the status")
     stage_since: datetime = Field(description="When the stage was entered")
     assignee: Optional[str] = Field(default=None, description="Jira username of the assignee")
+    pending_assignee: Optional[str] = Field(default=None, description="Assignee Jira has not taken yet")
     reviewer: Optional[str] = Field(default=None, description="Jira username who confirms the fix")
     due_date: Optional[str] = Field(default=None, description="Due date, YYYY-MM-DD")
     root_cause: Optional[str] = Field(default=None, description="Reason chosen by the assignee")
     group_id: Optional[int] = Field(default=None, description="Discussion group id")
     thread_id: Optional[int] = Field(default=None, description="Root message of the thread in the group")
+    text_message_id: Optional[int] = Field(
+        default=None,
+        description="Message of the album that carries the text now, when it is not the first",
+    )
     announced: bool = Field(default=False, description="Whether the thread was told about the issue")
     fix_claimed_at: Optional[datetime] = Field(
         default=None,
         description="When the assignee said it is fixed; the poster's answer counts from here",
     )
+    waiting_since: Optional[datetime] = Field(
+        default=None,
+        description="When the assignee asked for something the poster has not answered yet",
+    )
+    waiting_checked: Optional[datetime] = Field(
+        default=None,
+        description="Newest message of the assignee already judged for that",
+    )
+    estimate_at: Optional[datetime] = Field(default=None, description="When the assignee expects to be done")
+    estimate_notified: bool = Field(default=False, description="Whether the assignee was told that time has come")
     reason_asked: bool = Field(default=False, description="Whether the reason was asked in this stage")
     checked_until: Optional[datetime] = Field(
         default=None,

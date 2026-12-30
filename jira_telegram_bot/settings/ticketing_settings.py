@@ -35,6 +35,18 @@ class TicketingSettings(BaseSettings):
         le=1,
         description="Lowest probability on which a ticket is moved without a command",
     )
+    estimate_threshold: float = Field(
+        default=0.6,
+        ge=0.5,
+        le=1,
+        description="Same for noticing a promised time; lower, because the bot repeats it and /eta corrects it",
+    )
+    waiting_threshold: float = Field(
+        default=0.6,
+        ge=0.5,
+        le=1,
+        description="Same for noticing that the assignee waits for an answer; it only changes who is reminded",
+    )
     decision_timeout_seconds: float = Field(default=15, description="Time one route gets to answer")
     gapgpt_api_key: SecretStr = Field(default=SecretStr(""), description="GapGPT key")
     gapgpt_base_url: str = Field(default="https://api.gapgpt.app/v1", description="GapGPT address")

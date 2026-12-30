@@ -56,6 +56,7 @@ CREATE TABLE IF NOT EXISTS messages (
     PRIMARY KEY (source, chat_id, message_id)
 );
 CREATE INDEX IF NOT EXISTS messages_by_ticket ON messages (channel_id, post_id, sent_at);
+CREATE TABLE IF NOT EXISTS runs (channel_id INTEGER PRIMARY KEY, finished REAL NOT NULL);
 CREATE TABLE IF NOT EXISTS sync_state (id INTEGER PRIMARY KEY CHECK (id = 1), last_sync REAL NOT NULL);
 """
 
@@ -127,6 +128,25 @@ class SqliteTicketRepository(TicketRepositoryInterface):
                 (updated.issue_key, updated.stage.value, updated.model_dump_json(), *key),
             )
         return updated
+
+    def join_post(self, ticket: Ticket, message_id: int) -> bool:
+        """Count another channel message to a ticket; see the port."""
+        with self._db:
+            added = self._db.execute(
+                "INSERT OR IGNORE INTO posts VALUES (?, ?, ?, NULL)",
+                (ticket.post.channel_id, message_id, ticket.post.post_id),
+            )
+        return added.rowcount == 1
+
+    def last_run(self, channel_id: int) -> Optional[datetime]:
+        """Return the last successful run; see the port."""
+        row = self._db.execute("SELECT finished FROM runs WHERE channel_id = ?", (channel_id,)).fetchone()
+        return datetime.fromtimestamp(row[0], timezone.utc) if row else None
+
+    def set_last_run(self, channel_id: int, moment: datetime) -> None:
+        """Remember a successful run; see the port."""
+        with self._db:
+            self._db.execute("INSERT OR REPLACE INTO runs VALUES (?, ?)", (channel_id, moment.timestamp()))
 
     def by_issue(self, issue_key: str) -> Optional[Ticket]:
         """Return the ticket of an issue; see the port."""
@@ -202,6 +222,14 @@ class SqliteTicketRepository(TicketRepositoryInterface):
         ).fetchone()
         ticket = self.get(row[0], row[1]) if row else None
         return (ticket, RecordedMessage.model_validate_json(row[2])) if ticket else None
+
+    def pending_comments(self) -> List[Tuple[Ticket, RecordedMessage]]:
+        """Return messages Jira has not taken yet; see the port."""
+        rows = self._db.execute(
+            "SELECT channel_id, post_id, data FROM messages "
+            "WHERE json_extract(data, '$.pending_comment') IS NOT NULL ORDER BY sent_at",
+        ).fetchall()
+        return [(self.get(row[0], row[1]), RecordedMessage.model_validate_json(row[2])) for row in rows]
 
     def messages(self, ticket: Ticket, jira_username: Optional[str], since: datetime) -> List[RecordedMessage]:
         """Return messages after a moment; see the port."""

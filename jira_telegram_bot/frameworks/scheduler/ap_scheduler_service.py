@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+from datetime import datetime
 from typing import Callable
 
 from apscheduler.executors.asyncio import AsyncIOExecutor
@@ -127,6 +128,26 @@ class APSchedulerService(SchedulerServiceInterface):
         except Exception as e:
             LOGGER.error(f"Failed to schedule cron job '{job_name}': {e}")
             raise
+
+    async def schedule_once(self, job_func: Callable, run_at: datetime, job_name: str) -> None:
+        """Schedule a job for one moment, replacing an earlier one of the same name.
+
+        Args:
+            job_func: The function to execute.
+            run_at: When to run it.
+            job_name: Unique name for the job.
+        """
+        self._scheduler.add_job(job_func, 'date', run_date=run_at, id=job_name, replace_existing=True)
+        LOGGER.info(f"Scheduled job '{job_name}' once at {run_at.isoformat(timespec='minutes')}")
+
+    def cancel(self, job_name: str) -> None:
+        """Remove a job if it exists.
+
+        Args:
+            job_name: Unique name of the job.
+        """
+        if self._scheduler.get_job(job_name):
+            self._scheduler.remove_job(job_name)
 
     async def start_scheduler(self) -> None:
         """Start the scheduler service."""

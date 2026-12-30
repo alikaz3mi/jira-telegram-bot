@@ -13,7 +13,6 @@ from jira_telegram_bot import LOGGER
 from jira_telegram_bot.entities.constants import persian_messages as fa
 from jira_telegram_bot.entities.ticketing import Attachment
 from jira_telegram_bot.entities.ticketing import ChannelPost
-from jira_telegram_bot.entities.ticketing import IssueDraft
 from jira_telegram_bot.entities.ticketing import IssueSnapshot
 from jira_telegram_bot.entities.ticketing import Ticket
 from jira_telegram_bot.entities.ticketing import TicketChannel
@@ -27,26 +26,12 @@ from jira_telegram_bot.use_cases.interfaces.ticketing import TicketRepositoryInt
 from jira_telegram_bot.use_cases.ticketing.announce_ticket_use_case import AnnounceTicketUseCase
 from jira_telegram_bot.use_cases.ticketing.auto_assign_use_case import AutoAssignUseCase
 from jira_telegram_bot.use_cases.ticketing.describe_post_use_case import DescribePostUseCase
-from jira_telegram_bot.use_cases.ticketing.post_text import hashtags
-from jira_telegram_bot.use_cases.ticketing.post_text import hide_passwords
+from jira_telegram_bot.use_cases.ticketing.issue_draft import build_draft
 from jira_telegram_bot.use_cases.ticketing.ticket_locks import TicketLocks
 from jira_telegram_bot.use_cases.ticketing.ticket_thread import TicketThread
 
 MAX_REJECTIONS = 5
 MAX_DOWNLOAD_BYTES = 20 * 1024 * 1024
-
-
-def post_link(channel_id: int, message_id: int) -> str:
-    """Return the link of a message in a private channel or supergroup.
-
-    Args:
-        channel_id: Chat id with its -100 prefix.
-        message_id: Message id.
-
-    Returns:
-        A t.me/c link.
-    """
-    return f"https://t.me/c/{str(channel_id).removeprefix('-100')}/{message_id}"
 
 
 class CreateTicketUseCase:
@@ -144,7 +129,7 @@ class CreateTicketUseCase:
             if not ticket.summary:
                 description = await self._describe.execute(ticket.post.text)
                 ticket = self._tickets.update(ticket, **description.model_dump())
-            draft = self._draft(ticket, channel)
+            draft = build_draft(self._routing, channel, ticket)
             try:
                 issue = await self._tracker.find_by_source(draft) if retry else None
                 issue = issue or await self._tracker.create(draft)
@@ -152,8 +137,8 @@ class CreateTicketUseCase:
                 return await self._failed(ticket, error)
             ticket = self._opened(ticket, issue)
             LOGGER.info(f"{channel.name}: post {ticket.post.post_id} became {issue.key}")
-            skipped = await self._attach_files(ticket, issue.key)
             ticket = await self._announce.execute(ticket)
+            skipped = await self._attach_files(ticket, issue.key)
             if skipped:
                 await self._thread.say(ticket, fa.TICKET_FILES_SKIPPED.format(files=escape("، ".join(skipped))))
             if ticket.assignee:
@@ -212,34 +197,6 @@ class CreateTicketUseCase:
             ticket = self._tickets.update(ticket, group_id=forward[0], thread_id=forward[1])
             await self._thread.say(ticket, fa.TICKET_CREATE_FAILED)
         return ticket
-
-    def _draft(self, ticket: Ticket, channel: TicketChannel) -> IssueDraft:
-        """Build the issue of a post.
-
-        Args:
-            ticket: The ticket.
-            channel: Its channel.
-
-        Returns:
-            The draft.
-        """
-        link = post_link(ticket.post.channel_id, ticket.post.post_id)
-        poster = ticket.post.author.jira_username or ticket.post.author.display_name
-        parts = [
-            f"h3. Original Message from User:\n{hide_passwords(ticket.post.text) or fa.TICKET_NO_TEXT}",
-            f"h3. Telegram Channel Post:\n{link}\nChannel: {channel.name}\nPosted by: {poster or 'unknown'}",
-        ]
-        return IssueDraft(
-            project_key=channel.project_key,
-            issue_type=ticket.issue_type,
-            summary=ticket.summary,
-            description="\n\n".join(parts),
-            labels=self._routing.labels_for(channel) + hashtags(ticket.post.text),
-            reporter=ticket.post.author.jira_username,
-            assignee=channel.default_assignee,
-            source_link=link,
-            posted_at=ticket.post.sent_at,
-        )
 
     async def _attach_files(self, ticket: Ticket, issue_key: str) -> List[str]:
         """Copy the files of the post to the issue.

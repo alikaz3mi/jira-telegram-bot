@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import asyncio
 from collections import defaultdict
-from functools import partial
 from typing import Dict
 from typing import List
 
@@ -21,24 +20,28 @@ from telegram.ext import filters
 
 from jira_telegram_bot import LOGGER
 from jira_telegram_bot.entities.constants import persian_messages as fa
-from jira_telegram_bot.entities.ticketing import TicketRouting
 from jira_telegram_bot.frameworks.scheduler.ap_scheduler_service import APSchedulerService
+from jira_telegram_bot.frameworks.ticketing.review_schedule import ReviewSchedule
 from jira_telegram_bot.frameworks.ticketing.telegram_updates import channel_post_of
+from jira_telegram_bot.frameworks.ticketing.telegram_updates import channel_reply_of
 from jira_telegram_bot.frameworks.ticketing.telegram_updates import post_copy_of
 from jira_telegram_bot.frameworks.ticketing.telegram_updates import person_of
 from jira_telegram_bot.frameworks.ticketing.telegram_updates import thread_message_of
+from jira_telegram_bot.use_cases.ticketing.catch_up_jira_use_case import CatchUpJiraUseCase
 from jira_telegram_bot.use_cases.ticketing.create_ticket_use_case import CreateTicketUseCase
+from jira_telegram_bot.use_cases.ticketing.edit_post_use_case import EditPostUseCase
+from jira_telegram_bot.use_cases.ticketing.estimate_use_case import EstimateUseCase
 from jira_telegram_bot.use_cases.ticketing.handle_command_use_case import HandleCommandUseCase
 from jira_telegram_bot.use_cases.ticketing.link_thread_use_case import LinkThreadUseCase
 from jira_telegram_bot.use_cases.ticketing.record_thread_message_use_case import RecordThreadMessageUseCase
 from jira_telegram_bot.use_cases.ticketing.resolve_ticket_use_case import REASON_CALLBACK
-from jira_telegram_bot.use_cases.ticketing.review_open_tickets_use_case import ReviewOpenTicketsUseCase
 from jira_telegram_bot.use_cases.ticketing.sync_jira_use_case import SyncJiraUseCase
 
 ALBUM_WAIT_SECONDS = 3
 SYNC_MINUTES = 1
 ALLOWED_UPDATES = [
     Update.CHANNEL_POST,
+    Update.EDITED_CHANNEL_POST,
     Update.MESSAGE,
     Update.EDITED_MESSAGE,
     Update.CALLBACK_QUERY,
@@ -52,46 +55,54 @@ class TicketingBot:
         self,
         application: Application,
         scheduler: APSchedulerService,
-        routing: TicketRouting,
         create: CreateTicketUseCase,
+        edit_post: EditPostUseCase,
         link_thread: LinkThreadUseCase,
         record: RecordThreadMessageUseCase,
         command: HandleCommandUseCase,
+        catch_up: CatchUpJiraUseCase,
         sync: SyncJiraUseCase,
-        review: ReviewOpenTicketsUseCase,
+        reviews: ReviewSchedule,
+        estimate: EstimateUseCase,
     ) -> None:
         """Register the handlers.
 
         Args:
             application: Telegram application of the ticket bot.
             scheduler: Job scheduler.
-            routing: Channels.
             create: Creates tickets.
+            edit_post: Follows edited posts.
             link_thread: Connects threads.
             record: Mirrors messages.
             command: Runs commands.
+            catch_up: Repeats what Jira did not take.
             sync: Reads Jira.
-            review: The scheduled run.
+            reviews: The scheduled runs.
+            estimate: Promised times.
         """
         self.application = application
         self._scheduler = scheduler
-        self._routing = routing
         self._create = create
+        self._edit_post = edit_post
         self._link_thread = link_thread
         self._record = record
         self._command = command
+        self._catch_up = catch_up
         self._sync = sync
-        self._review = review
+        self._reviews = reviews
+        self._estimate = estimate
         self._albums: Dict[str, List[Message]] = defaultdict(list)
         self._sync_running = asyncio.Lock()
         self._menu_published = False
         application.add_handler(MessageHandler(filters.UpdateType.CHANNEL_POST, self.on_channel_post))
+        application.add_handler(MessageHandler(filters.UpdateType.EDITED_CHANNEL_POST, self.on_edited_post))
         application.add_handler(
             MessageHandler(filters.UpdateType.MESSAGE & filters.ChatType.GROUPS, self.on_group_message),
         )
         application.add_handler(
             MessageHandler(filters.UpdateType.EDITED_MESSAGE & filters.ChatType.GROUPS, self.on_edited_message),
         )
+        application.add_handler(MessageHandler(filters.UpdateType.MESSAGE & filters.ChatType.PRIVATE, self.on_private))
         application.add_handler(CallbackQueryHandler(self.on_reason, pattern=f"^{REASON_CALLBACK}:"))
         application.add_error_handler(self.on_error)
         application.post_init = self.start_jobs
@@ -112,14 +123,7 @@ class TicketingBot:
             LOGGER.warning(f"Polling replaces the webhook {webhook.url}; stop the deployment behind it")
         await self._publish_menu()
         await self._scheduler.schedule_recurring_job(self.sync_job, SYNC_MINUTES, "ticketing-sync")
-        for channel in self._routing.enabled:
-            await self._scheduler.schedule_cron_job(
-                partial(self._review.execute, channel),
-                channel.reminder_cron,
-                f"ticketing-review-{channel.name}",
-                timezone=self._routing.timezone,
-            )
-            LOGGER.info(f"Channel {channel.name} ({channel.chat_id}) feeds {channel.project_key}")
+        await self._reviews.start()
         await self._scheduler.start_scheduler()
 
     async def _publish_menu(self) -> None:
@@ -155,7 +159,12 @@ class TicketingBot:
         async with self._sync_running:
             await self._publish_menu()
             try:
+                await self._estimate.notify_due()
+            except Exception as error:
+                LOGGER.error(f"Promised times could not be checked: {error}", exc_info=True)
+            try:
                 await self._create.retry_pending()
+                await self._catch_up.execute()
                 await self._sync.execute()
             except Exception as error:
                 LOGGER.error(f"Jira sync failed, retried in {SYNC_MINUTES} min: {error}")
@@ -163,6 +172,8 @@ class TicketingBot:
     async def on_channel_post(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         """Create a ticket; the messages of an album are collected first."""
         message = update.channel_post
+        if message.reply_to_message and await self._record.reply_in_channel(channel_reply_of(message)):
+            return
         if message.media_group_id is None:
             await self._create.execute(channel_post_of([message]))
             return
@@ -170,6 +181,16 @@ class TicketingBot:
         album.append(message)
         if len(album) == 1:
             context.application.create_task(self._create_from_album(message.media_group_id), update=update)
+
+    async def on_edited_post(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+        """Update the ticket, or the album that is still being collected."""
+        message = update.edited_channel_post
+        if message.media_group_id in self._albums:
+            album = self._albums[message.media_group_id]
+            album[:] = [message if known.message_id == message.message_id else known for known in album]
+            return
+        if not await self._record.edit(channel_reply_of(message)):
+            await self._edit_post.execute(channel_post_of([message]))
 
     async def _create_from_album(self, media_group_id: str) -> None:
         """Wait for the rest of an album, then create its ticket."""
@@ -189,6 +210,10 @@ class TicketingBot:
         thread_message = thread_message_of(message)
         if not await self._command.execute(thread_message, context.bot.username):
             await self._record.execute(thread_message)
+
+    async def on_private(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+        """Tell somebody who opened the bot what it is for."""
+        await update.message.reply_text(fa.TICKET_PRIVATE_START)
 
     async def on_edited_message(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         """Update the mirrored comment."""

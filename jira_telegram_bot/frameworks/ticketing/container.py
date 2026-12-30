@@ -10,6 +10,7 @@ from lagom import Container
 from lagom import Singleton
 from telegram import Bot
 from telegram.ext import Application
+from telegram.request import HTTPXRequest
 
 from jira_telegram_bot import LOGGER
 from jira_telegram_bot.adapters.ticketing.channel_file import load_routing
@@ -23,6 +24,7 @@ from jira_telegram_bot.adapters.ticketing.telegram_messenger import TelegramMess
 from jira_telegram_bot.adapters.ticketing.user_config_directory import UserConfigDirectory
 from jira_telegram_bot.adapters.user_config import UserConfig
 from jira_telegram_bot.entities.ticketing import TicketRouting
+from jira_telegram_bot.frameworks.scheduler.ap_scheduler_service import APSchedulerService
 from jira_telegram_bot.settings.jira_settings import JiraConnectionSettings
 from jira_telegram_bot.settings.telegram_settings import TelegramConnectionSettings
 from jira_telegram_bot.settings.ticketing_settings import TicketingSettings
@@ -33,12 +35,17 @@ from jira_telegram_bot.use_cases.interfaces.ticketing import PeopleDirectoryInte
 from jira_telegram_bot.use_cases.interfaces.ticketing import TicketRepositoryInterface
 from jira_telegram_bot.use_cases.ticketing.assign_ticket_use_case import AssignTicketUseCase
 from jira_telegram_bot.use_cases.ticketing.auto_assign_use_case import AutoAssignUseCase
+from jira_telegram_bot.use_cases.ticketing.estimate_use_case import EstimateUseCase
+from jira_telegram_bot.use_cases.ticketing.follow_questions_use_case import FollowQuestionsUseCase
 from jira_telegram_bot.use_cases.ticketing.judge_conversation_use_case import JudgeConversationUseCase
 from jira_telegram_bot.use_cases.ticketing.resolve_ticket_use_case import ResolveTicketUseCase
 from jira_telegram_bot.use_cases.ticketing.create_ticket_use_case import CreateTicketUseCase
 from jira_telegram_bot.use_cases.ticketing.ticket_locks import TicketLocks
+from jira_telegram_bot.use_cases.ticketing.ticket_permissions import TicketPermissions
+from jira_telegram_bot.use_cases.ticketing.ticket_thread import TicketThread
 
 JIRA_TIMEOUT_SECONDS = 30
+TELEGRAM_TIMEOUTS = {"connect_timeout": 20, "read_timeout": 30, "write_timeout": 30, "pool_timeout": 20}
 ROUTE_TYPES = {"gapgpt": JevRoute, "openrouter": JevRoute, "openai": OpenAIRoute}
 
 
@@ -69,6 +76,25 @@ def build_routes(settings: TicketingSettings) -> List[HttpDecisionRoute]:
         )
         routes.append(ROUTE_TYPES[name](name, getattr(settings, f"{name}_model"), client))
     return routes
+
+
+def build_application(token: str) -> Application:
+    """Create the Telegram application.
+
+    Telegram is slow to reach from here; the default five seconds lost whole
+    reminders.
+
+    Args:
+        token: Token of the ticket bot.
+
+    Returns:
+        The application.
+    """
+    builder = Application.builder().token(token)
+    for name, seconds in TELEGRAM_TIMEOUTS.items():
+        builder = getattr(builder, name)(seconds)
+        builder = getattr(builder, f"get_updates_{name}")(seconds)
+    return builder.build()
 
 
 def build_tracker(settings: JiraConnectionSettings) -> JiraIssueTracker:
@@ -121,10 +147,10 @@ def build_container() -> Container:
     container[TelegramConnectionSettings] = Singleton(lambda: check_tokens(TelegramConnectionSettings()))
     container[TicketRouting] = Singleton(lambda c: load_routing(c[TicketingSettings].channels_file))
     container[Application] = Singleton(
-        lambda c: Application.builder().token(c[TelegramConnectionSettings].HOOK_TOKEN).build(),
+        lambda c: build_application(c[TelegramConnectionSettings].HOOK_TOKEN),
     )
     container[MessengerInterface] = Singleton(
-        lambda c: TelegramMessenger(c[Application].bot, Bot(c[TelegramConnectionSettings].TOKEN)),
+        lambda c: TelegramMessenger(c[Application].bot, Bot(c[TelegramConnectionSettings].TOKEN, request=HTTPXRequest(**TELEGRAM_TIMEOUTS))),
     )
     container[IssueTrackerInterface] = Singleton(lambda c: build_tracker(c[JiraConnectionSettings]))
     container[TicketRepositoryInterface] = Singleton(
@@ -134,6 +160,7 @@ def build_container() -> Container:
     container[DecisionModelInterface] = Singleton(
         lambda c: FallbackDecisionModel(build_routes(c[TicketingSettings])),
     )
+    container[APSchedulerService] = Singleton(lambda: APSchedulerService())
     container[TicketLocks] = Singleton(lambda: TicketLocks())
     container[CreateTicketUseCase] = Singleton(CreateTicketUseCase)
     container[AutoAssignUseCase] = Singleton(
@@ -144,6 +171,25 @@ def build_container() -> Container:
             c[DecisionModelInterface],
             c[AssignTicketUseCase],
             c[TicketingSettings].decision_threshold,
+        ),
+    )
+    container[EstimateUseCase] = Singleton(
+        lambda c: EstimateUseCase(
+            c[TicketRouting],
+            c[TicketRepositoryInterface],
+            c[DecisionModelInterface],
+            c[TicketPermissions],
+            c[TicketThread],
+            c[TicketLocks],
+            c[TicketingSettings].estimate_threshold,
+        ),
+    )
+    container[FollowQuestionsUseCase] = Singleton(
+        lambda c: FollowQuestionsUseCase(
+            c[TicketRouting],
+            c[TicketRepositoryInterface],
+            c[DecisionModelInterface],
+            c[TicketingSettings].waiting_threshold,
         ),
     )
     container[JudgeConversationUseCase] = Singleton(

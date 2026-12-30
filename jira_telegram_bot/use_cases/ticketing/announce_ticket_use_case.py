@@ -40,6 +40,8 @@ class AnnounceTicketUseCase:
         forward = self._tickets.forward_of(ticket.post.channel_id, ticket.post.message_ids)
         if forward is None or ticket.issue_key is None or ticket.announced:
             return ticket
+        if ticket.thread_id is not None:
+            forward = (ticket.group_id, ticket.thread_id)
         ticket = self._tickets.update(ticket, group_id=forward[0], thread_id=forward[1], announced=True)
         delivered = await self._thread.say(
             ticket,

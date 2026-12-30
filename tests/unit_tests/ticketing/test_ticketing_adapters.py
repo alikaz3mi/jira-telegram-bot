@@ -8,11 +8,16 @@ from datetime import datetime
 from datetime import timezone
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import AsyncMock
 from unittest.mock import MagicMock
+from unittest.mock import patch
 
 import httpx
 from jira import JIRAError
 from pydantic import ValidationError
+from telegram.error import BadRequest
+from telegram.error import Forbidden
+from telegram.error import TimedOut
 
 from jira_telegram_bot import DEFAULT_PATH
 from jira_telegram_bot.adapters.ticketing.channel_file import load_routing
@@ -21,15 +26,19 @@ from jira_telegram_bot.adapters.ticketing.decisions.jev_route import JevRoute
 from jira_telegram_bot.adapters.ticketing.decisions.openai_route import OpenAIRoute
 from jira_telegram_bot.adapters.ticketing.jira_issue_tracker import JiraIssueTracker
 from jira_telegram_bot.adapters.ticketing.jira_issue_tracker import ROOT_CAUSE
+from jira_telegram_bot.adapters.ticketing import telegram_messenger
+from jira_telegram_bot.adapters.ticketing.telegram_messenger import TelegramMessenger
 from jira_telegram_bot.entities.ticketing import DecisionQuestion
 from jira_telegram_bot.entities.ticketing import IssueDraft
 from jira_telegram_bot.entities.ticketing import Person
 from jira_telegram_bot.entities.ticketing import QuestionKind
 from jira_telegram_bot.entities.ticketing import TicketRouting
+from jira_telegram_bot.frameworks.ticketing.container import build_application
 from jira_telegram_bot.frameworks.ticketing.container import build_routes
 from jira_telegram_bot.settings.ticketing_settings import TicketingSettings
 from jira_telegram_bot.use_cases.interfaces.ticketing import DecisionError
 from jira_telegram_bot.use_cases.interfaces.ticketing import IssueRejected
+from jira_telegram_bot.use_cases.interfaces.ticketing import TrackerUnavailable
 from jira_telegram_bot.use_cases.interfaces.ticketing import TransitionUnavailable
 from jira_telegram_bot.use_cases.ticketing.post_text import hide_passwords
 from jira_telegram_bot.use_cases.ticketing.ticket_thread import TicketThread
@@ -126,6 +135,29 @@ class JiraIssueTrackerTest(unittest.IsolatedAsyncioTestCase):
         self.client.editmeta.return_value = {"fields": {}}
         self.assertEqual(await self.tracker.root_causes("P-1"), {})
 
+    async def test_revise_keeps_what_people_changed(self) -> None:
+        def draft(text: str) -> IssueDraft:
+            return IssueDraft(
+                project_key="P",
+                issue_type="Bug",
+                summary=text,
+                description=f"{text}\n\nlink",
+                labels=["telegram-issue", f"#{text}"],
+                source_link="l",
+                posted_at=datetime.now(timezone.utc),
+            )
+
+        issue = MagicMock()
+        issue.fields = SimpleNamespace(summary="by hand", description="old \r\n\r\nlink", labels=["#old", "vip"])
+        self.client.issue.return_value = issue
+        self.tracker.get = AsyncMock()
+        await self.tracker.revise("P-1", draft("old"), draft("new"))
+        fields = issue.update.call_args.kwargs["fields"]
+        self.assertEqual(fields, {"description": "new\n\nlink", "labels": ["telegram-issue", "#new", "vip"]})
+        issue.fields.description = "rewritten"
+        self.assertIsNone(await self.tracker.revise("P-1", draft("old"), draft("new")))
+        issue.update.assert_called_once()
+
     async def test_unknown_reporter_does_not_lose_the_ticket(self) -> None:
         response = SimpleNamespace(text='{"errors":{"reporter":"not a user"}}', headers={})
         fields = SimpleNamespace(
@@ -154,7 +186,7 @@ class JiraIssueTrackerTest(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(IssueRejected):
             await self.tracker.create(draft)
         self.client.create_issue.side_effect = JIRAError(status_code=504)
-        with self.assertRaises(JIRAError):
+        with self.assertRaises(TrackerUnavailable):
             await self.tracker.create(draft)
 
 
@@ -166,6 +198,7 @@ class HidePasswordsTest(unittest.TestCase):
             ("رمز: abcd", "abcd"),
             ("رمز عبور ab12", "ab12"),
             ("password=hunter", "hunter"),
+            ("@Perang@12345", "12345"),
             ("834Y9H8fXBxJzi2", "834Y9H8fXBxJzi2"),
         ):
             self.assertNotIn(secret, hide_passwords(text), text)
@@ -177,6 +210,7 @@ class HidePasswordsTest(unittest.TestCase):
             "a@b.com\nhttps://remowin.com/",
             "shop24.ir/products/12",
             "PARSCHAT-6649",
+            "@mersad_esalati @Alirezanasim_1991",
             "#ID4719",
             "3f2c1a44-9b7e-4c1d-8a55-0123456789ab",
             "صفحه رمز عبور باز نمی‌شود",
@@ -192,6 +226,38 @@ class MentionTest(unittest.TestCase):
         self.assertEqual(thread.person(Person(telegram_id=5, telegram_username="Support205")), "@Support205")
         person = Person(telegram_id=5, telegram_username="A.B", display_name="a_bahrami")
         self.assertEqual(thread.person(person), '<a href="tg://user?id=5">a_bahrami</a>')
+
+
+class SendTest(unittest.IsolatedAsyncioTestCase):
+    async def test_message_is_repeated_only_when_nothing_was_sent(self) -> None:
+        unopened = TimedOut()
+        unopened.__cause__ = httpx.ConnectTimeout("x")
+        maybe_sent = TimedOut()
+        maybe_sent.__cause__ = httpx.ReadTimeout("x")
+        for errors, delivered, calls in (([unopened, None], True, 2), ([maybe_sent], False, 1)):
+            bot = AsyncMock()
+            bot.send_message.side_effect = errors
+            with patch.object(telegram_messenger, "SEND_PAUSE_SECONDS", 0):
+                self.assertEqual(await TelegramMessenger(bot, AsyncMock()).send(1, "x"), delivered)
+            self.assertEqual(bot.send_message.await_count, calls)
+
+    def test_slow_connections_get_time(self) -> None:
+        request = build_application("2:b").bot.request
+        self.assertEqual(request._client_kwargs["timeout"].connect, 20)
+
+
+class PrivateMessageTest(unittest.IsolatedAsyncioTestCase):
+    async def test_main_bot_only_helps_when_the_ticket_bot_was_not_started(self) -> None:
+        for error, main_bot_calls, delivered in (
+            (None, 0, True),
+            (BadRequest("Chat not found"), 1, True),
+            (Forbidden("bot can't initiate conversation"), 1, True),
+            (TimedOut(), 0, False),
+        ):
+            ticket_bot, main_bot = AsyncMock(), AsyncMock()
+            ticket_bot.send_message.side_effect = error
+            self.assertEqual(await TelegramMessenger(ticket_bot, main_bot).send_direct(5, "x"), delivered)
+            self.assertEqual(main_bot.send_message.await_count, main_bot_calls)
 
 
 class RoutingTest(unittest.TestCase):

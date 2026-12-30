@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 from html import escape
+from typing import List
 from typing import Optional
 
 from jira_telegram_bot import LOGGER
 from jira_telegram_bot.entities.constants import persian_messages as fa
+from jira_telegram_bot.entities.ticketing import Attachment
 from jira_telegram_bot.entities.ticketing import MessageSource
 from jira_telegram_bot.entities.ticketing import Person
 from jira_telegram_bot.entities.ticketing import RecordedMessage
@@ -14,10 +16,14 @@ from jira_telegram_bot.entities.ticketing import ThreadMessage
 from jira_telegram_bot.entities.ticketing import Ticket
 from jira_telegram_bot.use_cases.interfaces.ticketing import IssueTrackerInterface
 from jira_telegram_bot.use_cases.interfaces.ticketing import MessengerInterface
-from jira_telegram_bot.use_cases.interfaces.ticketing import PeopleDirectoryInterface
 from jira_telegram_bot.use_cases.interfaces.ticketing import TicketRepositoryInterface
+from jira_telegram_bot.use_cases.interfaces.ticketing import TrackerUnavailable
 from jira_telegram_bot.use_cases.ticketing.auto_assign_use_case import AutoAssignUseCase
+from jira_telegram_bot.use_cases.ticketing.create_ticket_use_case import MAX_DOWNLOAD_BYTES
 from jira_telegram_bot.use_cases.ticketing.create_ticket_use_case import copy_attachments
+from jira_telegram_bot.use_cases.ticketing.estimate_use_case import EstimateUseCase
+from jira_telegram_bot.use_cases.ticketing.follow_questions_use_case import FollowQuestionsUseCase
+from jira_telegram_bot.use_cases.ticketing.message_author import MessageAuthor
 from jira_telegram_bot.use_cases.ticketing.post_text import hide_passwords
 from jira_telegram_bot.use_cases.ticketing.ticket_locks import TicketLocks
 from jira_telegram_bot.use_cases.ticketing.ticket_thread import TicketThread
@@ -33,9 +39,11 @@ class RecordThreadMessageUseCase:
         tickets: TicketRepositoryInterface,
         tracker: IssueTrackerInterface,
         messenger: MessengerInterface,
-        people: PeopleDirectoryInterface,
+        authors: MessageAuthor,
         thread: TicketThread,
         auto_assign: AutoAssignUseCase,
+        estimate: EstimateUseCase,
+        questions: FollowQuestionsUseCase,
         locks: TicketLocks,
     ) -> None:
         """Keep the collaborators.
@@ -44,17 +52,21 @@ class RecordThreadMessageUseCase:
             tickets: Ticket store.
             tracker: Jira.
             messenger: Telegram, for files.
-            people: Team members.
+            authors: Finds out who wrote a message.
             thread: Thread writer.
             auto_assign: Gives the ticket to whoever is mentioned or answers.
+            estimate: Notices when the assignee promises a time.
+            questions: Notices when the assignee needs an answer.
             locks: One lock per ticket.
         """
         self._tickets = tickets
         self._tracker = tracker
         self._messenger = messenger
-        self._people = people
+        self._authors = authors
         self._thread = thread
         self._auto_assign = auto_assign
+        self._estimate = estimate
+        self._questions = questions
         self._locks = locks
 
     async def execute(self, message: ThreadMessage) -> Optional[Ticket]:
@@ -69,66 +81,138 @@ class RecordThreadMessageUseCase:
         ticket = self._tickets.by_thread(message.group_id, message.root_ids)
         if ticket is None or not (message.text or message.attachments):
             return None
+        await self._mirror(ticket, message)
+        return ticket
+
+    async def reply_in_channel(self, message: ThreadMessage) -> bool:
+        """Mirror a channel post that replies to the post of a ticket.
+
+        Args:
+            message: The reply; its group is the channel.
+
+        Returns:
+            Whether it belongs to a ticket. If not, it is a post of its own.
+        """
+        found = (self._tickets.get(message.group_id, root) for root in message.root_ids)
+        ticket = next((ticket for ticket in found if ticket), None)
+        if ticket is None:
+            return False
+        if self._tickets.join_post(ticket, message.message_id):
+            LOGGER.info(f"Channel post {message.message_id} is a reply about {ticket.issue_key}")
+            await self._mirror(ticket, message)
+        return True
+
+    async def _mirror(self, ticket: Ticket, message: ThreadMessage) -> None:
+        """Add a message to the issue and act on what it says."""
+        author = self._authors.of(message, ticket)
+        body = self._body(message, author)
+        pending: List[Attachment] = []
         if ticket.issue_key is None:
-            LOGGER.warning(f"Message {message.message_id} came before the issue existed; not mirrored")
-            await self._thread.say(
-                ticket.model_copy(update={"group_id": message.group_id, "thread_id": message.message_id}),
-                fa.TICKET_NOT_READY,
-            )
-            return ticket
-        author = self._author(message)
+            self._store(ticket, message, author, None, body, message.attachments)
+            return
         try:
             skipped = await copy_attachments(self._messenger, self._tracker, ticket.issue_key, message.attachments)
-            body = self._body(message, author)
             comment_id = await self._tracker.add_comment(ticket.issue_key, body)
+        except TrackerUnavailable as error:
+            LOGGER.warning(f"Message {message.message_id} is mirrored to {ticket.issue_key} later: {error}")
+            pending = [file for file in message.attachments if file.filename in skipped and file.size <= MAX_DOWNLOAD_BYTES]
+            comment_id, skipped = None, []
         except Exception as error:
             LOGGER.error(f"Message {message.message_id} not mirrored to {ticket.issue_key}: {error}")
             await self._thread.say(ticket, fa.TICKET_JIRA_FAILED)
-            comment_id, skipped = None, []
-        self._store(ticket, message, author, comment_id)
+            comment_id, skipped, body = None, [], None
+        self._store(ticket, message, author, comment_id, None if comment_id else body, pending)
         if skipped:
             await self._thread.say(ticket, fa.TICKET_FILES_SKIPPED.format(files=escape("، ".join(skipped))))
-        if not author.jira_username or message.anonymous:
-            return ticket
+        writer = author.jira_username
         async with self._locks.of(ticket):
             current = self._tickets.get(ticket.post.channel_id, ticket.post.post_id)
-            return await self._auto_assign.execute(current, message.text, author.jira_username, message.mentioned)
+            if writer:
+                current = await self._auto_assign.execute(current, message.text, writer, message.mentioned)
+                current = await self._estimate.execute(current, message.text, writer, message.sent_at)
+            await self._questions.execute(current)
 
-    async def edit(self, message: ThreadMessage) -> None:
+    async def edit(self, message: ThreadMessage) -> bool:
         """Update the comment of an edited message.
 
         Args:
             message: The message as it reads now.
+
+        Returns:
+            Whether the message is known.
         """
         found = self._tickets.recorded(message.group_id, message.message_id)
         if found is None:
-            return
+            return False
         ticket, recorded = found
-        author = self._author(message)
-        self._store(ticket, message, author, recorded.jira_comment_id)
+        author = self._authors.of(message, ticket)
+        pending = self._body(message, author) if recorded.pending_comment else None
+        self._store(ticket, message, author, recorded.jira_comment_id, pending, recorded.pending_files)
         if recorded.jira_comment_id and ticket.issue_key:
             await self._tracker.edit_comment(
                 ticket.issue_key,
                 recorded.jira_comment_id,
                 self._body(message, author, edited=True),
             )
+        return True
 
-    def _author(self, message: ThreadMessage) -> Person:
-        """Identify the author; an anonymous sender stays anonymous."""
-        return message.author if message.anonymous else self._people.identify(message.author)
+    async def retry_pending(self) -> None:
+        """Send the comments Jira did not take.
 
-    def _store(self, ticket: Ticket, message: ThreadMessage, author: Person, comment_id: Optional[str]) -> None:
-        """Keep the message as evidence for the resolve steps."""
+        Raises:
+            TrackerUnavailable: If Jira is still down. A comment it refuses
+                for good is dropped, or it would hold up everything behind it.
+        """
+        for ticket, message in self._tickets.pending_comments():
+            if ticket.issue_key is None:
+                continue
+            comment_id = None
+            try:
+                comment_id = await self._send_pending(ticket, message)
+                LOGGER.info(f"Message {message.message_id} reached {ticket.issue_key}")
+            except TrackerUnavailable:
+                raise
+            except Exception as error:
+                LOGGER.error(f"Message {message.message_id} is not accepted by {ticket.issue_key}: {error}")
+                await self._thread.say(ticket, fa.TICKET_JIRA_FAILED)
+            done = {"jira_comment_id": comment_id, "pending_comment": None, "pending_files": []}
+            self._tickets.record(ticket, message.model_copy(update=done))
+
+    async def _send_pending(self, ticket: Ticket, message: RecordedMessage) -> str:
+        """Add one waiting comment, unless Jira took it and only the answer was lost."""
+        issue = await self._tracker.get(ticket.issue_key)
+        wanted = _squeezed(message.pending_comment)
+        for comment in issue.comments:
+            if _squeezed(comment.body) == wanted:
+                return str(comment.comment_id)
+        skipped = await copy_attachments(self._messenger, self._tracker, ticket.issue_key, message.pending_files)
+        comment_id = await self._tracker.add_comment(ticket.issue_key, message.pending_comment)
+        if skipped:
+            await self._thread.say(ticket, fa.TICKET_FILES_SKIPPED.format(files=escape("، ".join(skipped))))
+        return comment_id
+
+    def _store(
+        self,
+        ticket: Ticket,
+        message: ThreadMessage,
+        author: Person,
+        comment_id: Optional[str],
+        pending_comment: Optional[str],
+        pending_files: List[Attachment],
+    ) -> None:
+        """Keep the message as evidence for the resolve steps, and what Jira still has to take."""
         self._tickets.record(
             ticket,
             RecordedMessage(
                 source=MessageSource.TELEGRAM,
                 chat_id=message.group_id,
                 message_id=message.message_id,
-                jira_username=None if message.anonymous else author.jira_username,
+                jira_username=author.jira_username,
                 text=message.text,
                 sent_at=message.sent_at,
                 jira_comment_id=comment_id,
+                pending_comment=pending_comment,
+                pending_files=pending_files,
             ),
         )
 
@@ -140,3 +224,8 @@ class RecordThreadMessageUseCase:
         header = f"{MIRROR_HEADER} {writer}{' (edited)' if edited else ''}:"
         files = "\n".join(f"[^{attachment.filename}]" for attachment in message.attachments)
         return "\n\n".join(part for part in (header, hide_passwords(message.text), files) if part)
+
+
+def _squeezed(text: Optional[str]) -> str:
+    """Drop whitespace differences, which Jira does not preserve."""
+    return " ".join((text or "").split())

@@ -18,7 +18,7 @@ _SECRET_AFTER_WORD = re.compile(
 )
 _LINE_AFTER_EMAIL = re.compile(r"(\S+@\S+\.\S+[ \t]*\n[ \t]*)(?!https?://|#)([!-~]{6,})(?=[ \t]*(?:\n|$))")
 _PHONE = re.compile(r"(?<!\d)(?:\+?98|0)?9\d{9}(?!\d)")
-_MIXED_TOKEN = re.compile(r"(?<!\S)(?=[!-~]*\d)(?=[!-~]*[A-Za-z])(?!#|https?://)[!-~]{8,}(?!\S)")
+_MIXED_TOKEN = re.compile(r"(?<!\S)(?=[!-~]*\d)(?=[!-~]*[A-Za-z])(?!#|https?://|@\w+(?!\S))[!-~]{8,}(?!\S)")
 _NOT_A_SECRET = re.compile(
     r"[\w.+\-]+@[\w\-]+(?:\.[\w\-]+)+"
     r"|(?:[\w\-]+\.)+[a-z]{2,}(?:[:/]\S*)?"

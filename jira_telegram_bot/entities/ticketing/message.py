@@ -63,6 +63,7 @@ class ThreadMessage(BaseModel):
     text: str = Field(default="", description="Text or caption")
     author: Person = Field(description="Who wrote it")
     anonymous: bool = Field(default=False, description="Sent as the group or a channel, not as a person")
+    as_group: bool = Field(default=False, description="Sent as the group, which only its admins can do")
     mentioned: Optional[Person] = Field(default=None, description="First person mentioned in the text")
     attachments: List[Attachment] = Field(default_factory=list, description="Files of the message")
     sent_at: datetime = Field(description="When it was written")
@@ -85,3 +86,5 @@ class RecordedMessage(BaseModel):
     text: str = Field(description="What was written")
     sent_at: datetime = Field(description="When it was written")
     jira_comment_id: Optional[str] = Field(default=None, description="Jira comment mirroring it")
+    pending_comment: Optional[str] = Field(default=None, description="Comment Jira has not taken yet")
+    pending_files: List[Attachment] = Field(default_factory=list, description="Files that go with it")

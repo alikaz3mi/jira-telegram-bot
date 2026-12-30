@@ -19,6 +19,7 @@ from jira_telegram_bot.use_cases.interfaces.ticketing import DecisionModelInterf
 from jira_telegram_bot.use_cases.interfaces.ticketing import IssueRejected
 from jira_telegram_bot.use_cases.interfaces.ticketing import IssueTrackerInterface
 from jira_telegram_bot.use_cases.interfaces.ticketing import MessengerInterface
+from jira_telegram_bot.use_cases.interfaces.ticketing import TrackerUnavailable
 from jira_telegram_bot.use_cases.interfaces.ticketing import TransitionUnavailable
 
 SUPPORT_CHANNEL, SUPPORT_GROUP = -1001, -1002
@@ -58,10 +59,11 @@ class FakeTracker(IssueTrackerInterface):
         self.files: List[Any] = []
         self.down = False
         self.rejecting = False
+        self.rewritten = False
 
     def _write(self) -> None:
         if self.down:
-            raise ConnectionError("504")
+            raise TrackerUnavailable("504")
 
     def change(self, key: str, **changes: Any) -> None:
         self.issues[key] = self.issues[key].model_copy(update=changes)
@@ -89,11 +91,20 @@ class FakeTracker(IssueTrackerInterface):
         return None
 
     async def get(self, issue_key):
+        self._write()
         return self.issues[issue_key]
 
     async def updated_within(self, project_keys, label, minutes):
         self._write()
         return list(self.issues.values())
+
+    async def revise(self, issue_key, before, after):
+        self._write()
+        if self.rewritten:
+            return None
+        self.drafts[int(issue_key.rsplit("-", 1)[1]) - 1] = after
+        self.change(issue_key, summary=after.summary)
+        return self.issues[issue_key]
 
     async def attach(self, issue_key, filename, content):
         self._write()
@@ -171,6 +182,7 @@ class FakeDecisions(DecisionModelInterface):
 
     def __init__(self) -> None:
         self.probability = 0.0
+        self.answers: Dict[str, float] = {"waiting": 0.0}
         self.choices: Dict[str, str] = {}
         self.states: List[Dict[str, Any]] = []
         self.down = False
@@ -180,7 +192,7 @@ class FakeDecisions(DecisionModelInterface):
             raise DecisionError("all routes failed")
         self.states.append(state)
         answers = {
-            name: DecisionAnswer(confidence=self.probability)
+            name: DecisionAnswer(confidence=self.answers.get(name, self.probability))
             if question.kind is QuestionKind.YES_NO
             else DecisionAnswer(choice=self.choices.get(name, next(iter(question.options))), confidence=1)
             for name, question in questions.items()

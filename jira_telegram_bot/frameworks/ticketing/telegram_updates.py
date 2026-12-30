@@ -107,9 +107,26 @@ def thread_message_of(message: Message) -> ThreadMessage:
         text=message.text or message.caption or "",
         author=person_of(message.from_user, message.author_signature),
         anonymous=message.sender_chat is not None or message.from_user is None,
+        as_group=message.sender_chat is not None and message.sender_chat.id == message.chat.id,
         mentioned=mentioned,
         attachments=attachments_of(message),
         sent_at=message.edit_date or message.date,
+    )
+
+
+def channel_reply_of(message: Message) -> ThreadMessage:
+    """Convert a channel post that answers another post.
+
+    Args:
+        message: A channel post with ``reply_to_message``.
+
+    Returns:
+        The reply. Every channel post is sent as the channel, so the author
+        is known only when the channel shows its authors.
+    """
+    author = person_of(message.from_user, message.author_signature)
+    return thread_message_of(message).model_copy(
+        update={"author": author, "anonymous": author.telegram_id is None, "as_group": False},
     )
 
 
