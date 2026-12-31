@@ -45,6 +45,8 @@ async def _check_channel(bot: Bot, channel: TicketChannel) -> str:
             f"the bot is '{in_group.status}' in the group of '{chat.title}' and cannot read it; make it an admin",
         )
     group = await bot.get_chat(chat.linked_chat_id)
+    if in_group.status is not ChatMemberStatus.ADMINISTRATOR:
+        LOGGER.warning(f"The bot is not an admin of the group '{group.title}': reactions do not reach it")
     return f"'{chat.title}' with group '{group.title}' feeds {channel.project_key}"
 
 

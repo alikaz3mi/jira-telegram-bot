@@ -15,6 +15,7 @@ from jira_telegram_bot.entities.ticketing import Ticket
 from jira_telegram_bot.use_cases.interfaces.ticketing import IssueTrackerInterface
 from jira_telegram_bot.use_cases.interfaces.ticketing import MessengerInterface
 from jira_telegram_bot.use_cases.interfaces.ticketing import PeopleDirectoryInterface
+from jira_telegram_bot.use_cases.interfaces.ticketing import TicketRepositoryInterface
 
 _HANDLE = re.compile(r"[A-Za-z]\w{3,31}", re.ASCII)
 
@@ -27,6 +28,7 @@ class TicketThread:
         messenger: MessengerInterface,
         tracker: IssueTrackerInterface,
         people: PeopleDirectoryInterface,
+        tickets: TicketRepositoryInterface,
     ) -> None:
         """Keep the ports.
 
@@ -34,10 +36,12 @@ class TicketThread:
             messenger: Telegram.
             tracker: Jira, for links.
             people: Team members.
+            tickets: Ticket store, to know the bot's messages again.
         """
         self._messenger = messenger
         self._tracker = tracker
         self._people = people
+        self._tickets = tickets
 
     def link(self, issue_key: str) -> str:
         """Return an HTML link to an issue.
@@ -94,7 +98,11 @@ class TicketThread:
         if ticket.group_id is None or ticket.thread_id is None:
             LOGGER.warning(f"Ticket {ticket.issue_key} has no discussion thread yet; message not sent")
             return False
-        return await self._messenger.send(ticket.group_id, text, reply_to=ticket.thread_id, buttons=buttons)
+        sent = await self._messenger.send(ticket.group_id, text, reply_to=ticket.thread_id, buttons=buttons)
+        if sent is None:
+            return False
+        self._tickets.remember_answer(ticket, sent)
+        return True
 
     async def tell(self, jira_username: str, text: str) -> bool:
         """Send a private message to a Jira user, if Telegram allows it.

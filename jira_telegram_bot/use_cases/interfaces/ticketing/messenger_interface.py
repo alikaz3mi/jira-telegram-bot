@@ -19,7 +19,7 @@ class MessengerInterface(ABC):
         text: str,
         reply_to: Optional[int] = None,
         buttons: Sequence[Tuple[str, str]] = (),
-    ) -> bool:
+    ) -> Optional[int]:
         """Send a message to a group.
 
         Args:
@@ -29,7 +29,7 @@ class MessengerInterface(ABC):
             buttons: Label and callback data of each inline button.
 
         Returns:
-            Whether Telegram accepted the message.
+            The id of the message, or None when Telegram did not accept it.
         """
 
     @abstractmethod

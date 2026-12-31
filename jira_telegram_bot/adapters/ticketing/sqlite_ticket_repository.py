@@ -56,6 +56,13 @@ CREATE TABLE IF NOT EXISTS messages (
     PRIMARY KEY (source, chat_id, message_id)
 );
 CREATE INDEX IF NOT EXISTS messages_by_ticket ON messages (channel_id, post_id, sent_at);
+CREATE TABLE IF NOT EXISTS answers (
+    group_id INTEGER NOT NULL,
+    message_id INTEGER NOT NULL,
+    channel_id INTEGER NOT NULL,
+    post_id INTEGER NOT NULL,
+    PRIMARY KEY (group_id, message_id)
+);
 CREATE TABLE IF NOT EXISTS runs (channel_id INTEGER PRIMARY KEY, finished REAL NOT NULL);
 CREATE TABLE IF NOT EXISTS sync_state (id INTEGER PRIMARY KEY CHECK (id = 1), last_sync REAL NOT NULL);
 """
@@ -194,6 +201,28 @@ class SqliteTicketRepository(TicketRepositoryInterface):
             "JOIN tickets t ON t.channel_id = p.channel_id AND t.post_id = p.post_id "
             f"WHERE f.group_id = ? AND f.message_id IN ({_marks(root_ids)})",
             (group_id, *root_ids),
+        )
+
+    def remember_answer(self, ticket: Ticket, message_id: int) -> None:
+        """Remember a message of the bot; see the port."""
+        with self._db:
+            self._db.execute(
+                "INSERT OR REPLACE INTO answers VALUES (?, ?, ?, ?)",
+                (ticket.group_id, message_id, ticket.post.channel_id, ticket.post.post_id),
+            )
+
+    def by_message(self, group_id: int, message_id: int) -> Optional[Ticket]:
+        """Return the ticket a group message is about; see the port."""
+        found = self.by_thread(group_id, [message_id])
+        if found:
+            return found
+        recorded = self.recorded(group_id, message_id)
+        if recorded:
+            return recorded[0]
+        return self._ticket(
+            "SELECT t.data FROM answers a JOIN tickets t USING (channel_id, post_id) "
+            "WHERE a.group_id = ? AND a.message_id = ?",
+            (group_id, message_id),
         )
 
     def record(self, ticket: Ticket, message: RecordedMessage) -> None:

@@ -70,6 +70,14 @@ class TicketRepositoryInterface(ABC):
         """Return the ticket whose thread starts at one of the group messages."""
 
     @abstractmethod
+    def remember_answer(self, ticket: Ticket, message_id: int) -> None:
+        """Remember a message of the bot itself in the thread of a ticket."""
+
+    @abstractmethod
+    def by_message(self, group_id: int, message_id: int) -> Optional[Ticket]:
+        """Return the ticket a group message is about: its post, a message under it or an answer of the bot."""
+
+    @abstractmethod
     def record(self, ticket: Ticket, message: RecordedMessage) -> None:
         """Store or replace a message written about a ticket."""
 

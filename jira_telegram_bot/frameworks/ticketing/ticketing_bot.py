@@ -18,6 +18,7 @@ from telegram.ext import Application
 from telegram.ext import CallbackQueryHandler
 from telegram.ext import ContextTypes
 from telegram.ext import MessageHandler
+from telegram.ext import MessageReactionHandler
 from telegram.ext import filters
 
 from jira_telegram_bot import LOGGER
@@ -28,12 +29,14 @@ from jira_telegram_bot.frameworks.ticketing.telegram_updates import channel_post
 from jira_telegram_bot.frameworks.ticketing.telegram_updates import channel_reply_of
 from jira_telegram_bot.frameworks.ticketing.telegram_updates import post_copy_of
 from jira_telegram_bot.frameworks.ticketing.telegram_updates import person_of
+from jira_telegram_bot.frameworks.ticketing.telegram_updates import reaction_of
 from jira_telegram_bot.frameworks.ticketing.telegram_updates import thread_message_of
 from jira_telegram_bot.use_cases.ticketing.catch_up_jira_use_case import CatchUpJiraUseCase
 from jira_telegram_bot.use_cases.ticketing.create_ticket_use_case import CreateTicketUseCase
 from jira_telegram_bot.use_cases.ticketing.edit_post_use_case import EditPostUseCase
 from jira_telegram_bot.use_cases.ticketing.estimate_use_case import EstimateUseCase
 from jira_telegram_bot.use_cases.ticketing.handle_command_use_case import HandleCommandUseCase
+from jira_telegram_bot.use_cases.ticketing.hear_resolution_use_case import HearResolutionUseCase
 from jira_telegram_bot.use_cases.ticketing.link_thread_use_case import LinkThreadUseCase
 from jira_telegram_bot.use_cases.ticketing.private_chat_use_case import PrivateChatUseCase
 from jira_telegram_bot.use_cases.ticketing.record_thread_message_use_case import RecordThreadMessageUseCase
@@ -49,6 +52,7 @@ ALLOWED_UPDATES = [
     Update.MESSAGE,
     Update.EDITED_MESSAGE,
     Update.CALLBACK_QUERY,
+    Update.MESSAGE_REACTION,
 ]
 
 
@@ -69,6 +73,7 @@ class TicketingBot:
         reviews: ReviewSchedule,
         estimate: EstimateUseCase,
         private_chat: PrivateChatUseCase,
+        resolution: HearResolutionUseCase,
     ) -> None:
         """Register the handlers.
 
@@ -85,6 +90,7 @@ class TicketingBot:
             reviews: The scheduled runs.
             estimate: Promised times.
             private_chat: Answers private messages.
+            resolution: Follows reactions.
         """
         self.application = application
         self._scheduler = scheduler
@@ -98,6 +104,7 @@ class TicketingBot:
         self._reviews = reviews
         self._estimate = estimate
         self._private_chat = private_chat
+        self._resolution = resolution
         self._albums: Dict[str, List[Message]] = defaultdict(list)
         self._sync_running = asyncio.Lock()
         self._menu_published = False
@@ -111,6 +118,9 @@ class TicketingBot:
         )
         application.add_handler(MessageHandler(filters.UpdateType.MESSAGE & filters.ChatType.PRIVATE, self.on_private))
         application.add_handler(CallbackQueryHandler(self.on_reason, pattern=f"^{REASON_CALLBACK}:"))
+        application.add_handler(
+            MessageReactionHandler(self.on_reaction, message_reaction_types=MessageReactionHandler.MESSAGE_REACTION_UPDATED),
+        )
         application.add_error_handler(self.on_error)
         application.post_init = self.start_jobs
         application.post_stop = self.stop_jobs
@@ -235,6 +245,12 @@ class TicketingBot:
         await query.answer()
         _, option_id, issue_key = query.data.split(":", 2)
         await self._command.choose_reason(issue_key, option_id, person_of(query.from_user))
+
+    async def on_reaction(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+        """Pass on the emoji somebody added. Telegram sends these only to an admin of the group."""
+        reaction = reaction_of(update.message_reaction)
+        if reaction.text:
+            await self._resolution.react(reaction)
 
     async def on_error(self, update: object, context: ContextTypes.DEFAULT_TYPE) -> None:
         """Log what a handler could not deal with."""

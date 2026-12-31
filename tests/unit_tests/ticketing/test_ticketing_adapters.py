@@ -45,6 +45,8 @@ from jira_telegram_bot.use_cases.interfaces.ticketing import IssueRejected
 from jira_telegram_bot.use_cases.interfaces.ticketing import TrackerUnavailable
 from jira_telegram_bot.use_cases.interfaces.ticketing import TransitionUnavailable
 from jira_telegram_bot.use_cases.ticketing.post_text import hide_passwords
+from jira_telegram_bot.use_cases.ticketing.resolved_words import is_approving_emoji
+from jira_telegram_bot.use_cases.ticketing.resolved_words import says_resolved
 from jira_telegram_bot.use_cases.ticketing.ticket_thread import TicketThread
 from jira_telegram_bot.utils.paced_transport import PacedTransport
 
@@ -242,9 +244,32 @@ class HidePasswordsTest(unittest.TestCase):
             self.assertEqual(hide_passwords(text), text)
 
 
+class ResolvedWordsTest(unittest.TestCase):
+    def test_only_a_message_that_says_solved_and_nothing_else_counts(self) -> None:
+        for text in ("حل شد", "حل شد.", "حل شد 👍", "سلام، مشکل حل شد. ممنون 🙏", "درست شده", "رفع\u200cشد", "حل شد حل شد", "Fixed!"):
+            self.assertTrue(says_resolved(text), text)
+        for text in (
+            "حل شد؟",
+            "حل نشد",
+            "حل نشده",
+            "حل شد ولی صفحه ورود هنوز خطا می‌دهد",
+            "اگه حل شد خبر بدید",
+            "ممنون",
+            "انجام می‌شود",
+            "",
+        ):
+            self.assertFalse(says_resolved(text), text)
+
+    def test_emoji_count_only_alone(self) -> None:
+        for text in ("👍", "👍🏽", "🙏 🙏", "👍🙏", "✅"):
+            self.assertTrue(is_approving_emoji(text), text)
+        for text in ("", " ", "👎", "👍👎", "باشه 👍", "❤️"):
+            self.assertFalse(is_approving_emoji(text), text)
+
+
 class MentionTest(unittest.TestCase):
     def test_invalid_handle_is_mentioned_by_id(self) -> None:
-        thread = TicketThread(MagicMock(), MagicMock(), MagicMock())
+        thread = TicketThread(MagicMock(), MagicMock(), MagicMock(), MagicMock())
         self.assertEqual(thread.person(Person(telegram_id=5, telegram_username="Support205")), "@Support205")
         person = Person(telegram_id=5, telegram_username="A.B", display_name="a_bahrami")
         self.assertEqual(thread.person(person), '<a href="tg://user?id=5">a_bahrami</a>')
@@ -260,7 +285,8 @@ class SendTest(unittest.IsolatedAsyncioTestCase):
             bot = AsyncMock()
             bot.send_message.side_effect = errors
             with patch.object(telegram_messenger, "SEND_PAUSE_SECONDS", 0):
-                self.assertEqual(await TelegramMessenger(bot, AsyncMock()).send(1, "x"), delivered)
+                sent = await TelegramMessenger(bot, AsyncMock()).send(1, "x")
+            self.assertEqual(sent is not None, delivered)
             self.assertEqual(bot.send_message.await_count, calls)
 
     def test_slow_connections_get_time(self) -> None:

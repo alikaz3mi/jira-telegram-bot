@@ -11,6 +11,8 @@ from typing import Tuple
 from telegram import Message
 from telegram import MessageEntity
 from telegram import MessageOriginChannel
+from telegram import MessageReactionUpdated
+from telegram import ReactionTypeEmoji
 from telegram import User
 
 from jira_telegram_bot.entities.ticketing import Attachment
@@ -111,6 +113,30 @@ def thread_message_of(message: Message) -> ThreadMessage:
         mentioned=mentioned,
         attachments=attachments_of(message),
         sent_at=message.edit_date or message.date,
+    )
+
+
+def reaction_of(update: MessageReactionUpdated) -> ThreadMessage:
+    """Convert a changed reaction in a discussion group.
+
+    Args:
+        update: The reactions of one person on one message, before and after.
+
+    Returns:
+        The emoji that were added, as the text of a message. It carries the
+        id of the message they are on; the text is empty when some were only removed.
+    """
+    before = {reaction.emoji for reaction in update.old_reaction if isinstance(reaction, ReactionTypeEmoji)}
+    after = [reaction.emoji for reaction in update.new_reaction if isinstance(reaction, ReactionTypeEmoji)]
+    return ThreadMessage(
+        group_id=update.chat.id,
+        message_id=update.message_id,
+        root_ids=[],
+        text="".join(emoji for emoji in after if emoji not in before),
+        author=person_of(update.user),
+        anonymous=update.user is None,
+        as_group=update.actor_chat is not None and update.actor_chat.id == update.chat.id,
+        sent_at=update.date,
     )
 
 

@@ -394,8 +394,10 @@ class ResolveTest(TicketingFlowTest):
 class ScheduleTest(TicketingFlowTest):
     async def test_model_reads_both_steps_from_the_conversation(self) -> None:
         await self.open_bug()
-        await self.write(DEVELOPER, "حل شد")
+        self.decisions.down = True
+        await self.write(DEVELOPER, "نسخه جدید را گذاشتم و خطا رفت")
         await self.write(POSTER, "ممنون، الان درست کار می‌کند")
+        self.decisions.down = False
         self.decisions.probability = 0.95
         await self.run_schedule()
         self.assertEqual(self.issue.status, "Backlog")
@@ -406,10 +408,11 @@ class ScheduleTest(TicketingFlowTest):
         self.assertEqual(self.issue.status, "Done")
         self.assertEqual(self.decisions.states[-1]["messages"], ["ممنون، الان درست کار می‌کند"])
 
-    async def test_only_the_assignees_words_count_as_a_fix(self) -> None:
+    async def test_words_of_others_do_not_count_as_a_fix(self) -> None:
         await self.open_bug()
-        await self.write(POSTER, "حل شد")
         self.decisions.probability = 0.99
+        await self.write(STRANGER, "حل شد")
+        await self.write(POSTER, "ممنون از پیگیری")
         await self.run_schedule()
         self.assertEqual(self.decisions.states, [])
         self.assertEqual(self.issue.status, "Backlog")
@@ -477,6 +480,140 @@ class ScheduleTest(TicketingFlowTest):
         self.messenger.sent.clear()
         await self.run_schedule()
         self.assertEqual(self.messenger.sent, [])
+
+
+class SayingSolvedTest(TicketingFlowTest):
+    """«حل شد» and a thumbs up work like the commands."""
+
+    ROOT, OWN = 7, 9000
+
+    async def open_task(self) -> None:
+        self.decisions.choices["issue_type"] = "Task"
+        await self.post("راه‌اندازی ویجت")
+        await self.forward()
+        await self.write(DEVELOPER, "/assign")
+
+    async def reaction(self, user: int, message_id: int, new: str = "👍", old: str = "", **extra: object) -> None:
+        kinds = lambda emoji: [{"type": "emoji", "emoji": one} for one in emoji]
+        await self.feed(
+            message_reaction={
+                "chat": {"id": SUPPORT_GROUP, "type": "supergroup", "title": "g"},
+                "message_id": message_id,
+                "date": self.tick(),
+                "old_reaction": kinds(old),
+                "new_reaction": kinds(new),
+                **(extra or {"user": {"id": user, "is_bot": False, "first_name": "U", "username": HANDLES[user]}}),
+            },
+        )
+
+    async def test_words_take_both_steps(self) -> None:
+        await self.open_bug()
+        await self.write(DEVELOPER, "حل شد")
+        self.assertEqual(self.issue.status, "Backlog")
+        await self.tap(DEVELOPER, self.last["buttons"][0][1])
+        self.assertEqual(self.issue.status, "Review")
+        await self.write(POSTER, "حل شد ممنون")
+        self.assertEqual(self.issue.status, "Done")
+        self.assertIn("/reopen", self.last["text"])
+
+    async def test_emoji_messages_take_both_steps(self) -> None:
+        await self.open_task()
+        await self.write(DEVELOPER, "👍")
+        self.assertEqual(self.issue.status, "Review")
+        await self.write(POSTER, "🙏")
+        self.assertEqual(self.issue.status, "Done")
+
+    async def test_reactions_take_both_steps(self) -> None:
+        await self.open_task()
+        await self.reaction(DEVELOPER, self.ROOT)
+        self.assertEqual(self.issue.status, "Review")
+        await self.reaction(POSTER, self.OWN + len(self.messenger.sent), new="🙏")
+        self.assertEqual(self.issue.status, "Done")
+
+    async def test_reaction_on_a_message_of_the_thread(self) -> None:
+        await self.open_task()
+        asked = await self.write(POSTER, "چه خبر؟")
+        await self.reaction(DEVELOPER, asked)
+        self.assertEqual(self.issue.status, "Review")
+
+    async def test_other_reactions_do_nothing(self) -> None:
+        await self.open_task()
+        self.messenger.sent.clear()
+        await self.reaction(DEVELOPER, self.ROOT, new="👎")
+        await self.reaction(DEVELOPER, self.ROOT, new="", old="👍")
+        await self.reaction(DEVELOPER, self.ROOT, new="👍👎", old="👍")
+        await self.reaction(DEVELOPER, 4321)
+        await self.reaction(STRANGER, self.ROOT)
+        await self.reaction(MANAGER, self.ROOT)
+        await self.reaction(DEVELOPER, self.ROOT, actor_chat={"id": -1009, "type": "channel", "title": "x"})
+        self.assertEqual((self.issue.status, self.messenger.sent), ("Backlog", []))
+
+    async def test_poster_says_solved_before_a_fix_was_reported(self) -> None:
+        await self.open_bug()
+        await self.write(POSTER, "مشکل حل شد")
+        self.assertEqual(self.issue.status, "Backlog")
+        await self.tap(DEVELOPER, self.last["buttons"][0][1])
+        self.assertEqual(self.issue.status, "Done")
+
+    async def test_poster_takes_the_word_back_before_the_reason(self) -> None:
+        await self.open_bug()
+        await self.write(POSTER, "حل شد")
+        buttons = self.last["buttons"]
+        await self.write(POSTER, "نه، دوباره خطا داد")
+        await self.tap(DEVELOPER, buttons[0][1])
+        self.assertEqual(self.issue.status, "Review")
+
+    async def test_thumbs_up_of_the_poster_only_answers_a_promise(self) -> None:
+        await self.open_task()
+        await self.write(DEVELOPER, "بررسی می‌کنم")
+        await self.write(POSTER, "👍")
+        await self.reaction(POSTER, self.ROOT)
+        self.assertEqual(self.issue.status, "Backlog")
+
+    async def test_thumbs_up_that_takes_the_ticket_is_not_a_fix(self) -> None:
+        self.decisions.choices["issue_type"] = "Task"
+        await self.post("راه‌اندازی ویجت")
+        await self.forward()
+        await self.write(DEVELOPER, "👍")
+        self.assertEqual((self.issue.assignee, self.issue.status), ("dev", "Backlog"))
+
+    async def test_assignee_who_is_a_manager_does_not_confirm_the_own_fix(self) -> None:
+        self.decisions.choices["issue_type"] = "Task"
+        await self.post("راه‌اندازی ویجت")
+        await self.forward()
+        await self.write(MANAGER, "/assign")
+        await self.write(MANAGER, "حل شد")
+        await self.write(MANAGER, "حل شد")
+        await self.write(MANAGER, "👍")
+        self.assertEqual(self.issue.status, "Review")
+
+    async def test_question_and_doubt_are_left_to_the_model(self) -> None:
+        await self.open_task()
+        for text in ("حل شد؟", "حل شد ولی ورود هنوز خطا دارد"):
+            await self.write(DEVELOPER, text)
+            await self.write(POSTER, text)
+        self.assertEqual(self.issue.status, "Backlog")
+
+    async def test_longer_message_is_judged_at_once(self) -> None:
+        await self.open_task()
+        self.decisions.probability = 0.95
+        await self.write(DEVELOPER, "نسخه جدید را گذاشتم و خطا دیگر رخ نمی‌دهد")
+        self.assertEqual(self.issue.status, "Review")
+        await self.write(POSTER, "امتحان کردم، کار می‌کند")
+        self.assertEqual(self.issue.status, "Done")
+
+    async def test_longer_message_of_the_poster_closes_an_open_ticket(self) -> None:
+        await self.open_task()
+        self.decisions.probability = 0.95
+        await self.write(POSTER, "مشتری تماس گرفت و گفت مشکل ورودش حل شد")
+        self.assertEqual(self.issue.status, "Done")
+
+    async def test_jira_outage_is_told(self) -> None:
+        await self.open_task()
+        self.tracker.down = True
+        await self.write(DEVELOPER, "حل شد")
+        self.assertIn("فعلا جواب نمی‌دهد", self.last["text"])
+        self.assertEqual(self.tickets.by_issue("PARSCHAT-1").stage, TicketStage.OPEN)
 
 
 class AutoAssignTest(TicketingFlowTest):
@@ -583,6 +720,7 @@ class EstimateTest(TicketingFlowTest):
         await self.open_bug()
         self.clock = datetime.now(timezone.utc) - timedelta(minutes=5)
         self.decisions.probability = 0.95
+        self.decisions.answers["done"] = 0.0
         await self.write(DEVELOPER, text)
 
     def come_due(self) -> None:
@@ -615,6 +753,7 @@ class EstimateTest(TicketingFlowTest):
         await self.open_bug()
         self.clock = datetime.now(timezone.utc) - timedelta(minutes=5)
         self.decisions.probability = 0.95
+        self.decisions.answers["done"] = 0.0
         self.tracker.down = True
         await self.write(DEVELOPER, "فردا درست میشه")
         self.assertIn("زمان تخمینی", self.last["text"])
@@ -1003,7 +1142,7 @@ class RepeatTest(TicketingFlowTest):
         await self.open_bug()
 
     async def test_undelivered_reminder_is_sent_15_minutes_later(self) -> None:
-        with patch.object(self.messenger, "send", new=AsyncMock(return_value=False)):
+        with patch.object(self.messenger, "send", new=AsyncMock(return_value=None)):
             await self.schedule.run(self.channel)
         job, delay = self.planned.pop()
         self.assertAlmostEqual(delay.total_seconds(), 900, delta=5)

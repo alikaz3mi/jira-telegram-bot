@@ -50,6 +50,10 @@ class Ticket(BaseModel):
         default=None,
         description="When the assignee said it is fixed; the poster's answer counts from here",
     )
+    confirmed_at: Optional[datetime] = Field(
+        default=None,
+        description="When the poster said it is solved; closing then waits only for the reason",
+    )
     waiting_since: Optional[datetime] = Field(
         default=None,
         description="When the assignee asked for something the poster has not answered yet",

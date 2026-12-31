@@ -173,6 +173,28 @@ class ResolveTicketUseCase:
         await self._thread.say(ticket, message.format(link=self._thread.link(ticket.issue_key)))
         return ticket
 
+    async def confirm_solved(self, ticket: Ticket, actor: Person, said_at: datetime) -> Ticket:
+        """Close a ticket on the word of the poster, also when no fix was reported.
+
+        Args:
+            ticket: The ticket.
+            actor: Who says it is solved.
+            said_at: When.
+
+        Returns:
+            The ticket, closed unless the reason is still missing.
+        """
+        if ticket.stage is TicketStage.REVIEW:
+            return await self.approve(ticket, actor)
+        ticket = self._tickets.update(
+            ticket,
+            confirmed_at=said_at,
+            fix_claimed_at=ticket.fix_claimed_at or said_at,
+        )
+        if await self.reason_missing(ticket):
+            return ticket if ticket.reason_asked else await self.ask_reason(ticket)
+        return await self._to_review(ticket, actor)
+
     async def reopen(self, ticket: Ticket, actor: Person) -> Ticket:
         """Send a ticket back to work.
 
@@ -233,16 +255,20 @@ class ResolveTicketUseCase:
             estimate_at=None,
             waiting_since=None,
             fix_claimed_at=ticket.fix_claimed_at if stage is TicketStage.REVIEW else None,
+            confirmed_at=None,
         )
 
     async def _to_review(self, ticket: Ticket, actor: Optional[Person]) -> Ticket:
-        """Move a ticket to review and call the reviewer."""
+        """Move a ticket to review, and on to done when the reviewer has already confirmed."""
+        confirmed = ticket.confirmed_at is not None
         try:
             status = await self._tracker.move(ticket.issue_key, REVIEW_STATUSES)
         except Exception as error:
             return await self._jira_failed(ticket, error)
         ticket = self._enter(ticket, TicketStage.REVIEW, status)
         await self._note(ticket, f"fix reported by {self._name(actor, ticket.assignee)}")
+        if confirmed:
+            return await self.approve(ticket, Person(jira_username=ticket.reviewer))
         await self.call_reviewer(ticket)
         return ticket
 

@@ -172,6 +172,7 @@ class SyncJiraUseCase:
                 stage=stage,
                 stage_since=now,
                 fix_claimed_at=now if stage is TicketStage.REVIEW else None,
+                confirmed_at=None,
                 checked_until=None,
                 reason_asked=False,
                 estimate_at=None,

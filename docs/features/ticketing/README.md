@@ -25,6 +25,20 @@ fix.
    the bot repeats it, sets Due Date and Target end in Jira to that day, stays
    quiet until then and notifies them when it comes.
    Code reads the time; Jev decides whether it is a promise.
+   Neither command is needed. «حل شد» and the like, or a message or reaction
+   that is only 👍, 🙏 or ✅, takes the step of the person it comes from:
+
+   | From | Effect |
+   |---|---|
+   | Assignee | As `/fixed`. A Bug still asks for its root cause. A thumbs up counts only from somebody who already owned the ticket |
+   | Poster, after a fix was reported | As `/resolve` |
+   | Poster, before that | «حل شد» takes both steps; a Bug closes when the root cause is chosen. A thumbs up does nothing, it only answers what was said |
+   | Manager | As the assignee, in words only, or as the poster, but never to confirm their own fix |
+
+   Code recognises a message that says only this. Jev judges longer messages of
+   the assignee and the poster as soon as they are written. Everybody else is ignored.
+   A reaction counts on the post, on messages under it and on answers of the bot, in the group.
+   Telegram reports reactions only to an admin of the group, and those in the channel to nobody.
 5. **Schedule.** Every hour from 09:00 to 18:00, Saturday to Thursday, the bot reads Jira, lets the decision
    model judge the conversation, then reminds in three places: a reply under
    each post, one list in the group, and a private list to each person who has
@@ -115,8 +129,8 @@ In private, `/open` lists the tickets that wait for the person who asks, and
 ### Adding a channel
 
 1. Link a discussion group to the channel in Telegram.
-2. Make the ticket bot an admin of both. In the group, membership is enough when
-   its privacy mode is off in BotFather.
+2. Make the ticket bot an admin of both. In the group, membership is enough to read
+   messages when its privacy mode is off in BotFather, but not to see reactions.
 3. Post once. The log prints the id of an unconfigured channel.
 4. Add it to the file. Channels sharing a project each need their own label.
 

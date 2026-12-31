@@ -6,6 +6,7 @@ from typing import Optional
 
 from jira_telegram_bot import LOGGER
 from jira_telegram_bot.entities.ticketing import DecisionQuestion
+from jira_telegram_bot.entities.ticketing import Person
 from jira_telegram_bot.entities.ticketing import QuestionKind
 from jira_telegram_bot.entities.ticketing import Ticket
 from jira_telegram_bot.entities.ticketing import TicketStage
@@ -14,6 +15,8 @@ from jira_telegram_bot.use_cases.interfaces.ticketing import DecisionModelInterf
 from jira_telegram_bot.use_cases.interfaces.ticketing import TicketRepositoryInterface
 from jira_telegram_bot.use_cases.ticketing.post_text import hide_private_data
 from jira_telegram_bot.use_cases.ticketing.resolve_ticket_use_case import ResolveTicketUseCase
+from jira_telegram_bot.use_cases.ticketing.resolved_words import mentions_resolved
+from jira_telegram_bot.use_cases.ticketing.ticket_permissions import same_user
 
 _DONE = "done"
 
@@ -35,8 +38,19 @@ CONFIRMED_QUESTION = DecisionQuestion(
         "developer said it is fixed, oldest first. Taken together, do they confirm that it now works?"
     ),
     options={
-        "true": "The last word is that it works, is solved or can be closed",
-        "false": "It still fails, only thanks, will check later, a new problem, a question, or unclear",
+        "true": "The last word is that it works, is solved or can be closed, or they simply thank for the fix",
+        "false": "It still fails, will check later, a new problem, a question, or unclear",
+    },
+)
+SOLVED_QUESTION = DecisionQuestion(
+    kind=QuestionKind.YES_NO,
+    instructions=(
+        "These are messages, usually in Persian, by the person who reported the issue, oldest first. "
+        "Nobody has reported a fix yet. Taken together, do they say that the whole issue is solved now?"
+    ),
+    options={
+        "true": "The last word is that the issue is solved and nothing is left to do",
+        "false": "Only a part is solved, it still fails, a condition, a question, about something else, or unclear",
     },
 )
 
@@ -79,9 +93,18 @@ class JudgeConversationUseCase:
         """
         if ticket.stage is TicketStage.OPEN:
             ticket = await self._judge(ticket, ticket.assignee, FIXED_QUESTION)
+        if ticket.stage is TicketStage.OPEN and self._poster_mentions_a_fix(ticket):
+            ticket = await self._judge(ticket, ticket.reviewer, SOLVED_QUESTION)
         if ticket.stage is TicketStage.REVIEW:
             ticket = await self._judge(ticket, ticket.reviewer, CONFIRMED_QUESTION)
         return ticket
+
+    def _poster_mentions_a_fix(self, ticket: Ticket) -> bool:
+        """Return whether the poster's last message is worth a question while no fix is reported."""
+        if ticket.reviewer is None or same_user(ticket.reviewer, ticket.assignee):
+            return False
+        messages = self._tickets.messages(ticket, ticket.reviewer, ticket.stage_since)
+        return bool(messages) and mentions_resolved(messages[-1].text)
 
     async def _judge(self, ticket: Ticket, author: Optional[str], question: DecisionQuestion) -> Ticket:
         """Ask one question about one person's messages.
@@ -113,6 +136,8 @@ class JudgeConversationUseCase:
         ticket = self._tickets.update(ticket, checked_until=messages[-1].sent_at)
         if probability < self._threshold:
             return ticket
+        if question is SOLVED_QUESTION:
+            return await self._resolve.confirm_solved(ticket, Person(jira_username=author), messages[-1].sent_at)
         if ticket.stage is TicketStage.OPEN:
             return await self._resolve.report_fixed(ticket, None, claimed_at=messages[-1].sent_at)
         return await self._resolve.approve(ticket, None)

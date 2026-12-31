@@ -46,7 +46,7 @@ class TelegramMessenger(MessengerInterface):
         text: str,
         reply_to: Optional[int] = None,
         buttons: Sequence[Tuple[str, str]] = (),
-    ) -> bool:
+    ) -> Optional[int]:
         """Send a message to a group; see the port."""
         keyboard = [[InlineKeyboardButton(label, callback_data=data)] for label, data in buttons]
         try:
@@ -60,11 +60,11 @@ class TelegramMessenger(MessengerInterface):
             )
         except TelegramError as error:
             LOGGER.error(f"Message to group {chat_id} was not sent: {error}")
-            return False
+            return None
         LOGGER.info(f"Message {sent.message_id} sent to group {chat_id}, reply to {reply_to}")
         if reply_to and sent.reply_to_message is None:
             LOGGER.warning(f"Message {sent.message_id} stands alone: {reply_to} no longer exists in {chat_id}")
-        return True
+        return sent.message_id
 
     async def _send(self, *args: Any, **kwargs: Any) -> Message:
         """Send a message, again when the connection could not even be opened.

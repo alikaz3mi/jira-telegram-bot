@@ -23,9 +23,12 @@ from jira_telegram_bot.use_cases.ticketing.create_ticket_use_case import MAX_DOW
 from jira_telegram_bot.use_cases.ticketing.create_ticket_use_case import copy_attachments
 from jira_telegram_bot.use_cases.ticketing.estimate_use_case import EstimateUseCase
 from jira_telegram_bot.use_cases.ticketing.follow_questions_use_case import FollowQuestionsUseCase
+from jira_telegram_bot.use_cases.ticketing.hear_resolution_use_case import HearResolutionUseCase
+from jira_telegram_bot.use_cases.ticketing.judge_conversation_use_case import JudgeConversationUseCase
 from jira_telegram_bot.use_cases.ticketing.message_author import MessageAuthor
 from jira_telegram_bot.use_cases.ticketing.post_text import hide_passwords
 from jira_telegram_bot.use_cases.ticketing.ticket_locks import TicketLocks
+from jira_telegram_bot.use_cases.ticketing.ticket_permissions import same_user
 from jira_telegram_bot.use_cases.ticketing.ticket_thread import TicketThread
 
 MIRROR_HEADER = "h6. Comment from"
@@ -44,6 +47,8 @@ class RecordThreadMessageUseCase:
         auto_assign: AutoAssignUseCase,
         estimate: EstimateUseCase,
         questions: FollowQuestionsUseCase,
+        resolution: HearResolutionUseCase,
+        judge: JudgeConversationUseCase,
         locks: TicketLocks,
     ) -> None:
         """Keep the collaborators.
@@ -57,6 +62,8 @@ class RecordThreadMessageUseCase:
             auto_assign: Gives the ticket to whoever is mentioned or answers.
             estimate: Notices when the assignee promises a time.
             questions: Notices when the assignee needs an answer.
+            resolution: Notices «حل شد» and a thumbs up.
+            judge: Reads whether a longer message says the same.
             locks: One lock per ticket.
         """
         self._tickets = tickets
@@ -67,6 +74,8 @@ class RecordThreadMessageUseCase:
         self._auto_assign = auto_assign
         self._estimate = estimate
         self._questions = questions
+        self._resolution = resolution
+        self._judge = judge
         self._locks = locks
 
     async def execute(self, message: ThreadMessage) -> Optional[Ticket]:
@@ -117,17 +126,29 @@ class RecordThreadMessageUseCase:
         finally:
             await self._comment(ticket, message, author)
         async with self._locks.of(ticket):
-            await self._questions.execute(self._tickets.get(ticket.post.channel_id, ticket.post.post_id))
+            current = self._tickets.get(ticket.post.channel_id, ticket.post.post_id)
+            if any(same_user(author.jira_username, name) for name in (current.assignee, current.reviewer)):
+                current = await self._judge.execute(current)
+            await self._questions.execute(current)
 
     async def _react(self, ticket: Ticket, message: ThreadMessage, author: Person) -> None:
-        """Take an owner and a promised time from a message of a known person."""
+        """Take an owner, a promised time or a resolve step from a message of a known person."""
         writer = author.jira_username
         if not writer:
             return
         async with self._locks.of(ticket):
             current = self._tickets.get(ticket.post.channel_id, ticket.post.post_id)
+            owner = current.assignee
             current = await self._auto_assign.execute(current, message.text, writer, message.mentioned)
             await self._estimate.execute(current, message.text, writer, message.sent_at)
+            current = self._tickets.get(ticket.post.channel_id, ticket.post.post_id)
+            await self._resolution.execute(
+                current,
+                author,
+                message.text,
+                message.sent_at,
+                just_assigned=not same_user(owner, current.assignee),
+            )
 
     async def _comment(self, ticket: Ticket, message: ThreadMessage, author: Person) -> None:
         """Add a message to the issue, or keep it for later when Jira is down."""

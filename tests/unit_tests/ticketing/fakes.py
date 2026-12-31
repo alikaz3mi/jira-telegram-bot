@@ -182,7 +182,7 @@ class FakeMessenger(MessengerInterface):
 
     async def send(self, chat_id, text, reply_to=None, buttons=()):
         self.sent.append({"chat": chat_id, "text": text, "reply_to": reply_to, "buttons": list(buttons)})
-        return True
+        return 9000 + len(self.sent)
 
     async def send_direct(self, telegram_id, text):
         self.direct.append((telegram_id, text))
