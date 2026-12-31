@@ -28,7 +28,19 @@ class JiraSyncSettings(BaseSettings):
 
     sync_full_sync: bool = Field(
         default=True,
-        description="Whether to perform full sync or incremental sync"
+        description="Read every issue in every round; otherwise only what changed, and everything once a day"
+    )
+
+    sync_full_hour: int = Field(
+        default=2,
+        ge=0,
+        le=23,
+        description="Hour in Tehran after which the daily full sync is due"
+    )
+
+    ticket_bot_username: str = Field(
+        default="",
+        description="Jira username of the ticket bot; due dates it sets come from the assignee"
     )
 
     pm_project_key: str = Field(

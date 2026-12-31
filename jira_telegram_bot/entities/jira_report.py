@@ -61,6 +61,10 @@ class JiraIssueDetail(BaseModel):
     target_start: Optional[datetime] = Field(default=None, description="Target start date")
     target_end: Optional[datetime] = Field(default=None, description="Target end date")
     due_date: Optional[datetime] = Field(default=None, description="Due date")
+    fix_time_given_at: Optional[datetime] = Field(
+        default=None,
+        description="When the assignee first said by when it will be fixed",
+    )
     actual_start_date: Optional[datetime] = Field(default=None, description="Actual start date (from Jira date field)")
     actual_end_date: Optional[datetime] = Field(default=None, description="Actual end date (from Jira date field)")
     project: Optional[str] = Field(default=None, description="Project key")

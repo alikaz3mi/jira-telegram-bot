@@ -88,7 +88,7 @@ SYNC_PROJECT_KEYS=PROJ1,PROJ2,PROJ3,PROJ4,MYPROJECT
 SYNC_INTERVAL_MINUTES=10
 
 # Full or incremental sync
-SYNC_FULL_SYNC=true
+SYNC_FULL_SYNC=false
 ```
 
 See `config/jira_sync.env.example` for detailed configuration.

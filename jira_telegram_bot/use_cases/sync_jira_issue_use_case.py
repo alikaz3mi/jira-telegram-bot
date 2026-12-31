@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import time
 from datetime import datetime
+from datetime import timedelta
 from typing import Dict, List, Optional
 
 from jira_telegram_bot import LOGGER
@@ -13,6 +14,9 @@ from jira_telegram_bot.use_cases.interfaces.jira_data_service_interface import (
 from jira_telegram_bot.use_cases.interfaces.jira_report_repository_interface import (
     JiraReportRepositoryInterface,
 )
+
+SYNC_OVERLAP = timedelta(minutes=5)
+
 
 # TODO: HIGHEST: if an issue is deleted, it must me be deleted across all the tables in here too.
 class SyncJiraIssueUseCase:
@@ -118,6 +122,7 @@ class SyncJiraIssueUseCase:
             Dictionary with sync statistics (synced, failed).
         """
         start_time = time.time()
+        started_at = datetime.now()
         
         try:
             LOGGER.info(
@@ -137,11 +142,12 @@ class SyncJiraIssueUseCase:
             else:
                 issues = await self._fetch_updated_issues(project_key)
             
-            if not issues:
+            if not issues and (issue_keys or full_sync):
                 LOGGER.info(f"No issues to sync for {project_key}")
                 return {"synced": 0, "failed": 0}
             
-            await self._report_repository.store_issues(issues)
+            if issues:
+                await self._report_repository.store_issues(issues)
             
             duration = time.time() - start_time
             await self._update_sync_status_after_bulk(
@@ -149,6 +155,7 @@ class SyncJiraIssueUseCase:
                 full_sync=full_sync,
                 issues_synced=len(issues),
                 duration=duration,
+                synced_until=None if issue_keys else started_at,
             )
             
             LOGGER.info(
@@ -171,23 +178,38 @@ class SyncJiraIssueUseCase:
             
             return {"synced": 0, "failed": 1}
 
-    async def _fetch_updated_issues(self, project_key: str) -> List:
-        """Fetch issues updated since last incremental sync.
-        
+    async def full_sync_due(self, project_key: str, boundary: datetime) -> bool:
+        """Return whether a project was not read completely since a moment.
+
         Args:
             project_key: Jira project key.
-            
+            boundary: The moment, in local time without a timezone.
+
+        Returns:
+            True when the last complete sync is older or never happened.
+        """
+        sync_status = await self._report_repository.get_sync_status(project_key)
+        return not sync_status or not sync_status.last_full_sync or sync_status.last_full_sync < boundary
+
+    async def _fetch_updated_issues(self, project_key: str) -> List:
+        """Fetch the issues that changed since the last successful sync.
+
+        Args:
+            project_key: Jira project key.
+
         Returns:
             List of updated issues.
         """
         sync_status = await self._report_repository.get_sync_status(project_key)
-        
-        if not sync_status or not sync_status.last_incremental_sync:
-            LOGGER.info(f"No previous sync found for {project_key}, performing full sync")
+        synced = [
+            moment
+            for moment in (sync_status and sync_status.last_full_sync, sync_status and sync_status.last_incremental_sync)
+            if moment
+        ]
+        if not synced:
+            LOGGER.info(f"No previous sync found for {project_key}, reading everything")
             return await self._jira_service.fetch_project_issues(project_key)
-        
-        LOGGER.warning("Incremental sync not yet implemented in JiraDataService")
-        return await self._jira_service.fetch_project_issues(project_key)
+        return await self._jira_service.fetch_updated_issues(project_key, max(synced) - SYNC_OVERLAP)
 
     async def _update_sync_status_after_webhook(
         self,
@@ -209,7 +231,6 @@ class SyncJiraIssueUseCase:
         if not sync_status:
             sync_status = SyncStatus(project_key=project_key)
         
-        sync_status.last_incremental_sync = datetime.now()
         sync_status.last_sync_status = "success" if success else "failed"
         sync_status.issues_synced = sync_status.issues_synced + (1 if success else 0)
         sync_status.issues_failed = sync_status.issues_failed + (0 if success else 1)
@@ -227,8 +248,12 @@ class SyncJiraIssueUseCase:
         issues_synced: int,
         duration: float,
         error: Optional[str] = None,
+        synced_until: Optional[datetime] = None,
     ) -> None:
         """Update sync status after bulk sync.
+
+        The next round reads what changed after synced_until, so a failed round
+        must not move it.
         
         Args:
             project_key: Jira project key.
@@ -236,25 +261,23 @@ class SyncJiraIssueUseCase:
             issues_synced: Number of issues synced.
             duration: Sync duration in seconds.
             error: Error message if failed.
+            synced_until: When a successful round of the whole project began.
         """
         sync_status = await self._report_repository.get_sync_status(project_key)
         
         if not sync_status:
             sync_status = SyncStatus(project_key=project_key)
         
-        now = datetime.now()
-        
-        if full_sync:
-            sync_status.last_full_sync = now
-        else:
-            sync_status.last_incremental_sync = now
+        if synced_until and full_sync:
+            sync_status.last_full_sync = synced_until
+        elif synced_until:
+            sync_status.last_incremental_sync = synced_until
         
         sync_status.last_sync_status = "success" if not error else "failed"
         sync_status.issues_synced = issues_synced
         sync_status.issues_failed = 0 if not error else 1
         sync_status.sync_duration_seconds = duration
         
-        if error:
-            sync_status.errors = {"bulk_sync_error": error}
+        sync_status.errors = {"bulk_sync_error": error} if error else None
         
         await self._report_repository.update_sync_status(sync_status)

@@ -63,6 +63,7 @@ class FakeTracker(IssueTrackerInterface):
         self.refuses_dates = False
         self.sprint = "S-1"
         self.planned: List[Any] = []
+        self.past: List[Any] = []
 
     def _write(self) -> None:
         if self.down:
@@ -100,6 +101,10 @@ class FakeTracker(IssueTrackerInterface):
     async def updated_within(self, project_keys, label, minutes):
         self._write()
         return list(self.issues.values())
+
+    async def histories(self, project_keys, label, since):
+        self._write()
+        return [ticket for ticket in self.past if ticket.created_at >= since]
 
     async def revise(self, issue_key, before, after):
         self._write()

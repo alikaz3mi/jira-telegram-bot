@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import unittest
 from datetime import datetime
+from datetime import timedelta
 from unittest.mock import AsyncMock
 from unittest.mock import MagicMock
 
@@ -161,6 +162,13 @@ class TestJiraDataService(unittest.IsolatedAsyncioTestCase):
         self.mock_repository.jira_target_start_id = "customfield_10109"
         self.mock_repository.jira_target_end_id = "customfield_10110"
         self.service = JiraDataService(self.mock_repository)
+
+    async def test_updated_issues_are_asked_by_age(self):
+        """Jira reads a date in the account's timezone, so the age is sent."""
+        self.mock_repository.search_issues.return_value = []
+        await self.service.fetch_updated_issues("TEST", datetime.now() - timedelta(minutes=30))
+        jql = self.mock_repository.search_issues.call_args.args[0]
+        self.assertRegex(jql, r'^project = TEST AND updated >= "-3[01]m" ORDER BY updated DESC$')
 
     async def test_a_fetch_project_issues_success(self):
         """Test successful project issues fetching."""

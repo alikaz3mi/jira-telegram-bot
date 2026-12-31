@@ -29,3 +29,4 @@ scripts/jira_project_migration/migration_results.json
 # Ticket store of the ticketing service
 data/ticketing/
 data/storage/*.json.bak*
+!docs/grafana/*.json

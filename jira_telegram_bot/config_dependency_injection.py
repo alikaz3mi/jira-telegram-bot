@@ -486,7 +486,10 @@ def _configure_services_and_gateways(container: Container) -> None:
 
     # Data services
     container[JiraDataServiceInterface] = Singleton(
-        lambda c: JiraDataService(c[TaskManagerRepositoryInterface]),
+        lambda c: JiraDataService(
+            c[TaskManagerRepositoryInterface],
+            c[JiraSyncSettings].ticket_bot_username,
+        ),
     )
     container[CurrentStoriesServiceInterface] = Singleton(
         lambda c: CurrentStoriesService(

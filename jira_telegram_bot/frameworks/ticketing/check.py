@@ -11,6 +11,7 @@ from telegram import Bot
 from telegram.constants import ChatMemberStatus
 
 from jira_telegram_bot import LOGGER
+from jira_telegram_bot.entities.ticketing import SupportOkrs
 from jira_telegram_bot.entities.ticketing import TicketChannel
 from jira_telegram_bot.entities.ticketing import TicketRouting
 from jira_telegram_bot.frameworks.ticketing.container import build_routes
@@ -72,6 +73,18 @@ async def run_checks(container: Container) -> bool:
         results.append(await _step("telegram", webhook))
         for channel in routing.enabled:
             results.append(await _step(f"channel {channel.name}", lambda c=channel: _check_channel(bot, c)))
+
+        async def report() -> str:
+            chat_id = container[SupportOkrs].report_chat_id
+            if chat_id is None:
+                return "off, report_chat_id is not set"
+            chat = await bot.get_chat(chat_id)
+            member = await bot.get_chat_member(chat_id, bot.id)
+            if member.status not in (ChatMemberStatus.ADMINISTRATOR, ChatMemberStatus.MEMBER):
+                raise ValueError(f"the bot is '{member.status}' in '{chat.title}'; add it to the group")
+            return f"goes to '{chat.title}'"
+
+        results.append(await _step("OKR report", report))
 
     async def jira() -> str:
         projects = sorted({channel.project_key for channel in routing.enabled})

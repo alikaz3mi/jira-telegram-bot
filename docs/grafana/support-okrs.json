@@ -1,0 +1,1781 @@
+{
+  "__inputs": [
+    {
+      "name": "DS_POSTGRES",
+      "label": "PostgreSQL",
+      "description": "Read-only PostgreSQL datasource of the jira_telegram_bot database",
+      "type": "datasource",
+      "pluginId": "grafana-postgresql-datasource",
+      "pluginName": "PostgreSQL"
+    }
+  ],
+  "__requires": [
+    {
+      "type": "datasource",
+      "id": "grafana-postgresql-datasource",
+      "name": "PostgreSQL",
+      "version": "1.0.0"
+    },
+    {
+      "type": "panel",
+      "id": "stat",
+      "name": "Stat",
+      "version": ""
+    },
+    {
+      "type": "panel",
+      "id": "table",
+      "name": "Table",
+      "version": ""
+    },
+    {
+      "type": "panel",
+      "id": "text",
+      "name": "Text",
+      "version": ""
+    },
+    {
+      "type": "panel",
+      "id": "timeseries",
+      "name": "Time series",
+      "version": ""
+    }
+  ],
+  "uid": "parschat-support-okrs",
+  "title": "پارسچت / OKR پشتیبانی",
+  "description": "نتایج کلیدی رسیدگی به تیکت‌های پشتیبانی، روند هفتگی و تیکت‌هایی که معیار را رعایت نکرده‌اند.",
+  "tags": [
+    "parschat",
+    "support",
+    "okr"
+  ],
+  "timezone": "Asia/Tehran",
+  "weekStart": "saturday",
+  "editable": true,
+  "graphTooltip": 1,
+  "schemaVersion": 39,
+  "time": {
+    "from": "now-90d",
+    "to": "now"
+  },
+  "refresh": "",
+  "annotations": {
+    "list": []
+  },
+  "links": [
+    {
+      "title": "پارسچت / تیکت‌های پشتیبانی",
+      "type": "link",
+      "url": "/d/parschat-support-tickets",
+      "icon": "dashboard",
+      "keepTime": true,
+      "includeVars": true,
+      "targetBlank": false
+    }
+  ],
+  "templating": {
+    "list": [
+      {
+        "name": "scope",
+        "label": "محدوده",
+        "type": "custom",
+        "hide": 0,
+        "includeAll": false,
+        "multi": false,
+        "skipUrlSync": false,
+        "query": "تیکت‌های تلگرام : telegram, همه باگ‌ها و تیکت‌های پارسچت : all",
+        "options": [
+          {
+            "text": "تیکت‌های تلگرام",
+            "value": "telegram",
+            "selected": true
+          },
+          {
+            "text": "همه باگ‌ها و تیکت‌های پارسچت",
+            "value": "all",
+            "selected": false
+          }
+        ],
+        "current": {
+          "text": "تیکت‌های تلگرام",
+          "value": "telegram",
+          "selected": true
+        }
+      },
+      {
+        "name": "channel",
+        "label": "کانال",
+        "type": "custom",
+        "hide": 0,
+        "includeAll": false,
+        "multi": false,
+        "skipUrlSync": false,
+        "query": "همه : all, support.parschat : support.parschat, social.parschat : social.parschat",
+        "options": [
+          {
+            "text": "همه",
+            "value": "all",
+            "selected": true
+          },
+          {
+            "text": "support.parschat",
+            "value": "support.parschat",
+            "selected": false
+          },
+          {
+            "text": "social.parschat",
+            "value": "social.parschat",
+            "selected": false
+          }
+        ],
+        "current": {
+          "text": "همه",
+          "value": "all",
+          "selected": true
+        }
+      },
+      {
+        "name": "response_hours",
+        "type": "constant",
+        "hide": 2,
+        "skipUrlSync": true,
+        "query": "2",
+        "current": {
+          "text": "2",
+          "value": "2"
+        },
+        "options": [
+          {
+            "text": "2",
+            "value": "2",
+            "selected": true
+          }
+        ]
+      },
+      {
+        "name": "fix_hours",
+        "type": "constant",
+        "hide": 2,
+        "skipUrlSync": true,
+        "query": "18",
+        "current": {
+          "text": "18",
+          "value": "18"
+        },
+        "options": [
+          {
+            "text": "18",
+            "value": "18",
+            "selected": true
+          }
+        ]
+      },
+      {
+        "name": "confirm_hours",
+        "type": "constant",
+        "hide": 2,
+        "skipUrlSync": true,
+        "query": "9",
+        "current": {
+          "text": "9",
+          "value": "9"
+        },
+        "options": [
+          {
+            "text": "9",
+            "value": "9",
+            "selected": true
+          }
+        ]
+      },
+      {
+        "name": "holidays",
+        "type": "constant",
+        "hide": 2,
+        "skipUrlSync": true,
+        "query": "",
+        "current": {
+          "text": "",
+          "value": ""
+        },
+        "options": [
+          {
+            "text": "",
+            "value": "",
+            "selected": true
+          }
+        ]
+      },
+      {
+        "name": "response_target",
+        "type": "constant",
+        "hide": 2,
+        "skipUrlSync": true,
+        "query": "80",
+        "current": {
+          "text": "80",
+          "value": "80"
+        },
+        "options": [
+          {
+            "text": "80",
+            "value": "80",
+            "selected": true
+          }
+        ]
+      },
+      {
+        "name": "fix_target",
+        "type": "constant",
+        "hide": 2,
+        "skipUrlSync": true,
+        "query": "80",
+        "current": {
+          "text": "80",
+          "value": "80"
+        },
+        "options": [
+          {
+            "text": "80",
+            "value": "80",
+            "selected": true
+          }
+        ]
+      },
+      {
+        "name": "confirm_target",
+        "type": "constant",
+        "hide": 2,
+        "skipUrlSync": true,
+        "query": "90",
+        "current": {
+          "text": "90",
+          "value": "90"
+        },
+        "options": [
+          {
+            "text": "90",
+            "value": "90",
+            "selected": true
+          }
+        ]
+      },
+      {
+        "name": "lasting_target",
+        "type": "constant",
+        "hide": 2,
+        "skipUrlSync": true,
+        "query": "90",
+        "current": {
+          "text": "90",
+          "value": "90"
+        },
+        "options": [
+          {
+            "text": "90",
+            "value": "90",
+            "selected": true
+          }
+        ]
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "text",
+      "title": "راهنما",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 16,
+        "h": 6
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "**هدف:** مشکل مشتری سریع، درست و بدون پیگیری دوباره حل شود.‏\n\nهر کاشی سهم تیکت‌هایی را نشان می‌دهد که معیار را رعایت کرده‌اند. سبز یعنی هدف برآورده شده، نارنجی یعنی تا 10 واحد کمتر و قرمز یعنی پایین‌تر از آن. تیکتی که هنوز مهلت دارد و تیکت لغوشده شمرده نمی‌شود. ساعت‌ها کاری است: شنبه تا پنجشنبه، 9 تا 18.‏\n\n**پاسخ اول یعنی مسئول زمان رفع را اعلام کند.** پیام‌های دیگر شمرده نمی‌شود. تیکتی که در همان 2 ساعت رفع شود هم قبول است. هدف‌ها پیشنهادی است و هنوز تایید نشده است.‏"
+      }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "🔄 تازگی داده",
+      "gridPos": {
+        "x": 16,
+        "y": 0,
+        "w": 4,
+        "h": 6
+      },
+      "description": "زمان گذشته از آخرین باری که داده پروژه پارسچت از جیرا به این پایگاه داده رسید. تا وقتی قرمز است، بقیه اعداد قدیمی هستند.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${DS_POSTGRES}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${DS_POSTGRES}"
+          },
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT EXTRACT(EPOCH FROM (now() - GREATEST(last_full_sync, last_incremental_sync)::timestamptz)) / 3600 AS hours FROM sync_status WHERE project_key = 'PARSCHAT'"
+        }
+      ],
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "unit": "h",
+          "decimals": 1,
+          "noValue": "بدون داده",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 2
+              },
+              {
+                "color": "red",
+                "value": 24
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "بدون داده",
+                  "color": "#5a6070",
+                  "index": 0
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "🎫 تیکت‌های بازه",
+      "gridPos": {
+        "x": 20,
+        "y": 0,
+        "w": 4,
+        "h": 6
+      },
+      "description": "تیکت‌هایی که در بازه انتخاب‌شده ثبت شده‌اند، بدون لغوشده‌ها.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${DS_POSTGRES}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${DS_POSTGRES}"
+          },
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "WITH asof AS (\n  SELECT GREATEST(last_full_sync, last_incremental_sync)::timestamptz AS ts FROM sync_status WHERE project_key = 'PARSCHAT'\n),\npicked AS (\n  SELECT t.key, t.summary, t.status, t.assignee, t.labels, t.root_cause, t.due_date,\n         t.created_at::timestamptz AS created, t.fix_time_given_at::timestamptz AS given,\n         (SELECT MIN(h.changed_at)::timestamptz FROM jira_status_history h\n           WHERE h.issue_key = t.key AND h.to_status IN ('Review', 'Done')) AS fixed,\n         EXISTS (SELECT 1 FROM jira_status_history h\n           WHERE h.issue_key = t.key AND h.from_status IN ('Review', 'Done')\n             AND h.to_status IN ('To Do', 'In Progress', 'Backlog')) AS reopened,\n         (SELECT MIN(h.changed_at)::timestamptz FROM jira_status_history h\n           WHERE h.issue_key = t.key AND h.to_status = 'Done') AS done\n  FROM jira_tasks_enhanced t\n  WHERE t.project = 'PARSCHAT'\n    AND t.last_synced > (SELECT last_full_sync - INTERVAL '1 hour' FROM sync_status WHERE project_key = 'PARSCHAT')\n    AND t.status <> 'Cancel'\n    AND $__timeFilter(t.created_at)\n    AND (('${scope}' = 'telegram' AND 'telegram-issue' = ANY(t.labels))\n      OR ('${scope}' = 'all' AND (t.task_type = 'Bug' OR 'telegram-issue' = ANY(t.labels))))\n    AND ('${channel}' = 'all' OR '${channel}' = ANY(t.labels))\n),\nanswered AS (\n  SELECT p.*, asof.ts AS asof,\n         (SELECT MIN(h.changed_at)::timestamptz FROM jira_status_history h\n           WHERE h.issue_key = p.key AND h.changed_at::timestamptz >= p.fixed\n             AND h.to_status IN ('Done', 'To Do', 'In Progress', 'Backlog')) AS answer\n  FROM picked p CROSS JOIN asof\n),\nsteps AS (\n  SELECT a.*,\n    (\n      SELECT COALESCE(SUM(GREATEST(0, EXTRACT(EPOCH FROM\n        LEAST(COALESCE(LEAST(a.given, a.fixed), a.asof) AT TIME ZONE 'Asia/Tehran', day + INTERVAL '18 hours')\n        - GREATEST(a.created AT TIME ZONE 'Asia/Tehran', day + INTERVAL '9 hours')))), 0) / 3600\n      FROM generate_series((a.created AT TIME ZONE 'Asia/Tehran')::date::timestamp,\n                           (COALESCE(LEAST(a.given, a.fixed), a.asof) AT TIME ZONE 'Asia/Tehran')::date::timestamp, INTERVAL '1 day') AS day\n      WHERE EXTRACT(DOW FROM day) <> 5\n        AND day::date <> ALL (string_to_array('${holidays}', ',')::date[])\n    ) AS response_hours,\n    (\n      SELECT COALESCE(SUM(GREATEST(0, EXTRACT(EPOCH FROM\n        LEAST(COALESCE(a.fixed, a.asof) AT TIME ZONE 'Asia/Tehran', day + INTERVAL '18 hours')\n        - GREATEST(a.created AT TIME ZONE 'Asia/Tehran', day + INTERVAL '9 hours')))), 0) / 3600\n      FROM generate_series((a.created AT TIME ZONE 'Asia/Tehran')::date::timestamp,\n                           (COALESCE(a.fixed, a.asof) AT TIME ZONE 'Asia/Tehran')::date::timestamp, INTERVAL '1 day') AS day\n      WHERE EXTRACT(DOW FROM day) <> 5\n        AND day::date <> ALL (string_to_array('${holidays}', ',')::date[])\n    ) AS fix_hours,\n    CASE WHEN a.fixed IS NOT NULL THEN (\n      SELECT COALESCE(SUM(GREATEST(0, EXTRACT(EPOCH FROM\n        LEAST(COALESCE(a.answer, a.asof) AT TIME ZONE 'Asia/Tehran', day + INTERVAL '18 hours')\n        - GREATEST(a.fixed AT TIME ZONE 'Asia/Tehran', day + INTERVAL '9 hours')))), 0) / 3600\n      FROM generate_series((a.fixed AT TIME ZONE 'Asia/Tehran')::date::timestamp,\n                           (COALESCE(a.answer, a.asof) AT TIME ZONE 'Asia/Tehran')::date::timestamp, INTERVAL '1 day') AS day\n      WHERE EXTRACT(DOW FROM day) <> 5\n        AND day::date <> ALL (string_to_array('${holidays}', ',')::date[])\n    ) END AS confirm_hours\n  FROM answered a\n),\ntickets AS (\n  SELECT s.*,\n    CASE WHEN response_hours > ${response_hours} THEN false WHEN COALESCE(given, fixed) IS NOT NULL THEN true END AS response_ok,\n    CASE WHEN fix_hours > ${fix_hours} THEN false WHEN fixed IS NOT NULL THEN true END AS fix_ok,\n    CASE WHEN fixed IS NULL THEN NULL WHEN confirm_hours > ${confirm_hours} THEN false\n         WHEN answer IS NOT NULL THEN true END AS confirm_ok,\n    CASE WHEN fixed IS NULL THEN NULL WHEN reopened THEN false\n         WHEN done IS NOT NULL THEN true END AS lasting_ok\n  FROM steps s\n)\nSELECT COUNT(*) AS tickets FROM tickets"
+        }
+      ],
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "unit": "short",
+          "decimals": 0,
+          "noValue": "بدون داده",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#5a6070",
+                "value": null
+              },
+              {
+                "color": "blue",
+                "value": 1
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "بدون داده",
+                  "color": "#5a6070",
+                  "index": 0
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 10,
+      "type": "row",
+      "title": "🎯 نتایج کلیدی (پیشنهادی)",
+      "gridPos": {
+        "x": 0,
+        "y": 6,
+        "w": 24,
+        "h": 1
+      },
+      "collapsed": false,
+      "panels": []
+    },
+    {
+      "id": 18,
+      "type": "stat",
+      "title": "💬 اعلام زمان رفع ظرف 2 ساعت (هدف 80 درصد)",
+      "gridPos": {
+        "x": 0,
+        "y": 7,
+        "w": 6,
+        "h": 5
+      },
+      "description": "از ثبت تیکت در جیرا تا وقتی مسئول زمان رفع را اعلام کند. پیام دیگر شمرده نمی‌شود.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${DS_POSTGRES}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${DS_POSTGRES}"
+          },
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "WITH asof AS (\n  SELECT GREATEST(last_full_sync, last_incremental_sync)::timestamptz AS ts FROM sync_status WHERE project_key = 'PARSCHAT'\n),\npicked AS (\n  SELECT t.key, t.summary, t.status, t.assignee, t.labels, t.root_cause, t.due_date,\n         t.created_at::timestamptz AS created, t.fix_time_given_at::timestamptz AS given,\n         (SELECT MIN(h.changed_at)::timestamptz FROM jira_status_history h\n           WHERE h.issue_key = t.key AND h.to_status IN ('Review', 'Done')) AS fixed,\n         EXISTS (SELECT 1 FROM jira_status_history h\n           WHERE h.issue_key = t.key AND h.from_status IN ('Review', 'Done')\n             AND h.to_status IN ('To Do', 'In Progress', 'Backlog')) AS reopened,\n         (SELECT MIN(h.changed_at)::timestamptz FROM jira_status_history h\n           WHERE h.issue_key = t.key AND h.to_status = 'Done') AS done\n  FROM jira_tasks_enhanced t\n  WHERE t.project = 'PARSCHAT'\n    AND t.last_synced > (SELECT last_full_sync - INTERVAL '1 hour' FROM sync_status WHERE project_key = 'PARSCHAT')\n    AND t.status <> 'Cancel'\n    AND $__timeFilter(t.created_at)\n    AND (('${scope}' = 'telegram' AND 'telegram-issue' = ANY(t.labels))\n      OR ('${scope}' = 'all' AND (t.task_type = 'Bug' OR 'telegram-issue' = ANY(t.labels))))\n    AND ('${channel}' = 'all' OR '${channel}' = ANY(t.labels))\n),\nanswered AS (\n  SELECT p.*, asof.ts AS asof,\n         (SELECT MIN(h.changed_at)::timestamptz FROM jira_status_history h\n           WHERE h.issue_key = p.key AND h.changed_at::timestamptz >= p.fixed\n             AND h.to_status IN ('Done', 'To Do', 'In Progress', 'Backlog')) AS answer\n  FROM picked p CROSS JOIN asof\n),\nsteps AS (\n  SELECT a.*,\n    (\n      SELECT COALESCE(SUM(GREATEST(0, EXTRACT(EPOCH FROM\n        LEAST(COALESCE(LEAST(a.given, a.fixed), a.asof) AT TIME ZONE 'Asia/Tehran', day + INTERVAL '18 hours')\n        - GREATEST(a.created AT TIME ZONE 'Asia/Tehran', day + INTERVAL '9 hours')))), 0) / 3600\n      FROM generate_series((a.created AT TIME ZONE 'Asia/Tehran')::date::timestamp,\n                           (COALESCE(LEAST(a.given, a.fixed), a.asof) AT TIME ZONE 'Asia/Tehran')::date::timestamp, INTERVAL '1 day') AS day\n      WHERE EXTRACT(DOW FROM day) <> 5\n        AND day::date <> ALL (string_to_array('${holidays}', ',')::date[])\n    ) AS response_hours,\n    (\n      SELECT COALESCE(SUM(GREATEST(0, EXTRACT(EPOCH FROM\n        LEAST(COALESCE(a.fixed, a.asof) AT TIME ZONE 'Asia/Tehran', day + INTERVAL '18 hours')\n        - GREATEST(a.created AT TIME ZONE 'Asia/Tehran', day + INTERVAL '9 hours')))), 0) / 3600\n      FROM generate_series((a.created AT TIME ZONE 'Asia/Tehran')::date::timestamp,\n                           (COALESCE(a.fixed, a.asof) AT TIME ZONE 'Asia/Tehran')::date::timestamp, INTERVAL '1 day') AS day\n      WHERE EXTRACT(DOW FROM day) <> 5\n        AND day::date <> ALL (string_to_array('${holidays}', ',')::date[])\n    ) AS fix_hours,\n    CASE WHEN a.fixed IS NOT NULL THEN (\n      SELECT COALESCE(SUM(GREATEST(0, EXTRACT(EPOCH FROM\n        LEAST(COALESCE(a.answer, a.asof) AT TIME ZONE 'Asia/Tehran', day + INTERVAL '18 hours')\n        - GREATEST(a.fixed AT TIME ZONE 'Asia/Tehran', day + INTERVAL '9 hours')))), 0) / 3600\n      FROM generate_series((a.fixed AT TIME ZONE 'Asia/Tehran')::date::timestamp,\n                           (COALESCE(a.answer, a.asof) AT TIME ZONE 'Asia/Tehran')::date::timestamp, INTERVAL '1 day') AS day\n      WHERE EXTRACT(DOW FROM day) <> 5\n        AND day::date <> ALL (string_to_array('${holidays}', ',')::date[])\n    ) END AS confirm_hours\n  FROM answered a\n),\ntickets AS (\n  SELECT s.*,\n    CASE WHEN response_hours > ${response_hours} THEN false WHEN COALESCE(given, fixed) IS NOT NULL THEN true END AS response_ok,\n    CASE WHEN fix_hours > ${fix_hours} THEN false WHEN fixed IS NOT NULL THEN true END AS fix_ok,\n    CASE WHEN fixed IS NULL THEN NULL WHEN confirm_hours > ${confirm_hours} THEN false\n         WHEN answer IS NOT NULL THEN true END AS confirm_ok,\n    CASE WHEN fixed IS NULL THEN NULL WHEN reopened THEN false\n         WHEN done IS NOT NULL THEN true END AS lasting_ok\n  FROM steps s\n)\nSELECT 100.0 * COUNT(*) FILTER (WHERE response_ok) / NULLIF(COUNT(response_ok), 0) AS percent FROM tickets"
+        }
+      ],
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "unit": "percent",
+          "decimals": 0,
+          "noValue": "بدون داده",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 70
+              },
+              {
+                "color": "green",
+                "value": 80
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "بدون داده",
+                  "color": "#5a6070",
+                  "index": 0
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 11,
+      "type": "stat",
+      "title": "🛠️ رفع ظرف 18 ساعت (هدف 80 درصد)",
+      "gridPos": {
+        "x": 6,
+        "y": 7,
+        "w": 6,
+        "h": 5
+      },
+      "description": "از ثبت تیکت تا اولین ورود به Review یا Done. تیکت بازی که مهلتش گذشته، ناموفق شمرده می‌شود.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${DS_POSTGRES}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${DS_POSTGRES}"
+          },
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "WITH asof AS (\n  SELECT GREATEST(last_full_sync, last_incremental_sync)::timestamptz AS ts FROM sync_status WHERE project_key = 'PARSCHAT'\n),\npicked AS (\n  SELECT t.key, t.summary, t.status, t.assignee, t.labels, t.root_cause, t.due_date,\n         t.created_at::timestamptz AS created, t.fix_time_given_at::timestamptz AS given,\n         (SELECT MIN(h.changed_at)::timestamptz FROM jira_status_history h\n           WHERE h.issue_key = t.key AND h.to_status IN ('Review', 'Done')) AS fixed,\n         EXISTS (SELECT 1 FROM jira_status_history h\n           WHERE h.issue_key = t.key AND h.from_status IN ('Review', 'Done')\n             AND h.to_status IN ('To Do', 'In Progress', 'Backlog')) AS reopened,\n         (SELECT MIN(h.changed_at)::timestamptz FROM jira_status_history h\n           WHERE h.issue_key = t.key AND h.to_status = 'Done') AS done\n  FROM jira_tasks_enhanced t\n  WHERE t.project = 'PARSCHAT'\n    AND t.last_synced > (SELECT last_full_sync - INTERVAL '1 hour' FROM sync_status WHERE project_key = 'PARSCHAT')\n    AND t.status <> 'Cancel'\n    AND $__timeFilter(t.created_at)\n    AND (('${scope}' = 'telegram' AND 'telegram-issue' = ANY(t.labels))\n      OR ('${scope}' = 'all' AND (t.task_type = 'Bug' OR 'telegram-issue' = ANY(t.labels))))\n    AND ('${channel}' = 'all' OR '${channel}' = ANY(t.labels))\n),\nanswered AS (\n  SELECT p.*, asof.ts AS asof,\n         (SELECT MIN(h.changed_at)::timestamptz FROM jira_status_history h\n           WHERE h.issue_key = p.key AND h.changed_at::timestamptz >= p.fixed\n             AND h.to_status IN ('Done', 'To Do', 'In Progress', 'Backlog')) AS answer\n  FROM picked p CROSS JOIN asof\n),\nsteps AS (\n  SELECT a.*,\n    (\n      SELECT COALESCE(SUM(GREATEST(0, EXTRACT(EPOCH FROM\n        LEAST(COALESCE(LEAST(a.given, a.fixed), a.asof) AT TIME ZONE 'Asia/Tehran', day + INTERVAL '18 hours')\n        - GREATEST(a.created AT TIME ZONE 'Asia/Tehran', day + INTERVAL '9 hours')))), 0) / 3600\n      FROM generate_series((a.created AT TIME ZONE 'Asia/Tehran')::date::timestamp,\n                           (COALESCE(LEAST(a.given, a.fixed), a.asof) AT TIME ZONE 'Asia/Tehran')::date::timestamp, INTERVAL '1 day') AS day\n      WHERE EXTRACT(DOW FROM day) <> 5\n        AND day::date <> ALL (string_to_array('${holidays}', ',')::date[])\n    ) AS response_hours,\n    (\n      SELECT COALESCE(SUM(GREATEST(0, EXTRACT(EPOCH FROM\n        LEAST(COALESCE(a.fixed, a.asof) AT TIME ZONE 'Asia/Tehran', day + INTERVAL '18 hours')\n        - GREATEST(a.created AT TIME ZONE 'Asia/Tehran', day + INTERVAL '9 hours')))), 0) / 3600\n      FROM generate_series((a.created AT TIME ZONE 'Asia/Tehran')::date::timestamp,\n                           (COALESCE(a.fixed, a.asof) AT TIME ZONE 'Asia/Tehran')::date::timestamp, INTERVAL '1 day') AS day\n      WHERE EXTRACT(DOW FROM day) <> 5\n        AND day::date <> ALL (string_to_array('${holidays}', ',')::date[])\n    ) AS fix_hours,\n    CASE WHEN a.fixed IS NOT NULL THEN (\n      SELECT COALESCE(SUM(GREATEST(0, EXTRACT(EPOCH FROM\n        LEAST(COALESCE(a.answer, a.asof) AT TIME ZONE 'Asia/Tehran', day + INTERVAL '18 hours')\n        - GREATEST(a.fixed AT TIME ZONE 'Asia/Tehran', day + INTERVAL '9 hours')))), 0) / 3600\n      FROM generate_series((a.fixed AT TIME ZONE 'Asia/Tehran')::date::timestamp,\n                           (COALESCE(a.answer, a.asof) AT TIME ZONE 'Asia/Tehran')::date::timestamp, INTERVAL '1 day') AS day\n      WHERE EXTRACT(DOW FROM day) <> 5\n        AND day::date <> ALL (string_to_array('${holidays}', ',')::date[])\n    ) END AS confirm_hours\n  FROM answered a\n),\ntickets AS (\n  SELECT s.*,\n    CASE WHEN response_hours > ${response_hours} THEN false WHEN COALESCE(given, fixed) IS NOT NULL THEN true END AS response_ok,\n    CASE WHEN fix_hours > ${fix_hours} THEN false WHEN fixed IS NOT NULL THEN true END AS fix_ok,\n    CASE WHEN fixed IS NULL THEN NULL WHEN confirm_hours > ${confirm_hours} THEN false\n         WHEN answer IS NOT NULL THEN true END AS confirm_ok,\n    CASE WHEN fixed IS NULL THEN NULL WHEN reopened THEN false\n         WHEN done IS NOT NULL THEN true END AS lasting_ok\n  FROM steps s\n)\nSELECT 100.0 * COUNT(*) FILTER (WHERE fix_ok) / NULLIF(COUNT(fix_ok), 0) AS percent FROM tickets"
+        }
+      ],
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "unit": "percent",
+          "decimals": 0,
+          "noValue": "بدون داده",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 70
+              },
+              {
+                "color": "green",
+                "value": 80
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "بدون داده",
+                  "color": "#5a6070",
+                  "index": 0
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 12,
+      "type": "stat",
+      "title": "✅ پاسخ ثبت‌کننده ظرف 9 ساعت (هدف 90 درصد)",
+      "gridPos": {
+        "x": 12,
+        "y": 7,
+        "w": 6,
+        "h": 5
+      },
+      "description": "از اعلام رفع تا تایید یا باز شدن دوباره. هر کسی تیکت را در جیرا به Done ببرد، تایید شمرده می‌شود، حتی اگر ثبت‌کننده نباشد.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${DS_POSTGRES}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${DS_POSTGRES}"
+          },
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "WITH asof AS (\n  SELECT GREATEST(last_full_sync, last_incremental_sync)::timestamptz AS ts FROM sync_status WHERE project_key = 'PARSCHAT'\n),\npicked AS (\n  SELECT t.key, t.summary, t.status, t.assignee, t.labels, t.root_cause, t.due_date,\n         t.created_at::timestamptz AS created, t.fix_time_given_at::timestamptz AS given,\n         (SELECT MIN(h.changed_at)::timestamptz FROM jira_status_history h\n           WHERE h.issue_key = t.key AND h.to_status IN ('Review', 'Done')) AS fixed,\n         EXISTS (SELECT 1 FROM jira_status_history h\n           WHERE h.issue_key = t.key AND h.from_status IN ('Review', 'Done')\n             AND h.to_status IN ('To Do', 'In Progress', 'Backlog')) AS reopened,\n         (SELECT MIN(h.changed_at)::timestamptz FROM jira_status_history h\n           WHERE h.issue_key = t.key AND h.to_status = 'Done') AS done\n  FROM jira_tasks_enhanced t\n  WHERE t.project = 'PARSCHAT'\n    AND t.last_synced > (SELECT last_full_sync - INTERVAL '1 hour' FROM sync_status WHERE project_key = 'PARSCHAT')\n    AND t.status <> 'Cancel'\n    AND $__timeFilter(t.created_at)\n    AND (('${scope}' = 'telegram' AND 'telegram-issue' = ANY(t.labels))\n      OR ('${scope}' = 'all' AND (t.task_type = 'Bug' OR 'telegram-issue' = ANY(t.labels))))\n    AND ('${channel}' = 'all' OR '${channel}' = ANY(t.labels))\n),\nanswered AS (\n  SELECT p.*, asof.ts AS asof,\n         (SELECT MIN(h.changed_at)::timestamptz FROM jira_status_history h\n           WHERE h.issue_key = p.key AND h.changed_at::timestamptz >= p.fixed\n             AND h.to_status IN ('Done', 'To Do', 'In Progress', 'Backlog')) AS answer\n  FROM picked p CROSS JOIN asof\n),\nsteps AS (\n  SELECT a.*,\n    (\n      SELECT COALESCE(SUM(GREATEST(0, EXTRACT(EPOCH FROM\n        LEAST(COALESCE(LEAST(a.given, a.fixed), a.asof) AT TIME ZONE 'Asia/Tehran', day + INTERVAL '18 hours')\n        - GREATEST(a.created AT TIME ZONE 'Asia/Tehran', day + INTERVAL '9 hours')))), 0) / 3600\n      FROM generate_series((a.created AT TIME ZONE 'Asia/Tehran')::date::timestamp,\n                           (COALESCE(LEAST(a.given, a.fixed), a.asof) AT TIME ZONE 'Asia/Tehran')::date::timestamp, INTERVAL '1 day') AS day\n      WHERE EXTRACT(DOW FROM day) <> 5\n        AND day::date <> ALL (string_to_array('${holidays}', ',')::date[])\n    ) AS response_hours,\n    (\n      SELECT COALESCE(SUM(GREATEST(0, EXTRACT(EPOCH FROM\n        LEAST(COALESCE(a.fixed, a.asof) AT TIME ZONE 'Asia/Tehran', day + INTERVAL '18 hours')\n        - GREATEST(a.created AT TIME ZONE 'Asia/Tehran', day + INTERVAL '9 hours')))), 0) / 3600\n      FROM generate_series((a.created AT TIME ZONE 'Asia/Tehran')::date::timestamp,\n                           (COALESCE(a.fixed, a.asof) AT TIME ZONE 'Asia/Tehran')::date::timestamp, INTERVAL '1 day') AS day\n      WHERE EXTRACT(DOW FROM day) <> 5\n        AND day::date <> ALL (string_to_array('${holidays}', ',')::date[])\n    ) AS fix_hours,\n    CASE WHEN a.fixed IS NOT NULL THEN (\n      SELECT COALESCE(SUM(GREATEST(0, EXTRACT(EPOCH FROM\n        LEAST(COALESCE(a.answer, a.asof) AT TIME ZONE 'Asia/Tehran', day + INTERVAL '18 hours')\n        - GREATEST(a.fixed AT TIME ZONE 'Asia/Tehran', day + INTERVAL '9 hours')))), 0) / 3600\n      FROM generate_series((a.fixed AT TIME ZONE 'Asia/Tehran')::date::timestamp,\n                           (COALESCE(a.answer, a.asof) AT TIME ZONE 'Asia/Tehran')::date::timestamp, INTERVAL '1 day') AS day\n      WHERE EXTRACT(DOW FROM day) <> 5\n        AND day::date <> ALL (string_to_array('${holidays}', ',')::date[])\n    ) END AS confirm_hours\n  FROM answered a\n),\ntickets AS (\n  SELECT s.*,\n    CASE WHEN response_hours > ${response_hours} THEN false WHEN COALESCE(given, fixed) IS NOT NULL THEN true END AS response_ok,\n    CASE WHEN fix_hours > ${fix_hours} THEN false WHEN fixed IS NOT NULL THEN true END AS fix_ok,\n    CASE WHEN fixed IS NULL THEN NULL WHEN confirm_hours > ${confirm_hours} THEN false\n         WHEN answer IS NOT NULL THEN true END AS confirm_ok,\n    CASE WHEN fixed IS NULL THEN NULL WHEN reopened THEN false\n         WHEN done IS NOT NULL THEN true END AS lasting_ok\n  FROM steps s\n)\nSELECT 100.0 * COUNT(*) FILTER (WHERE confirm_ok) / NULLIF(COUNT(confirm_ok), 0) AS percent FROM tickets"
+        }
+      ],
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "unit": "percent",
+          "decimals": 0,
+          "noValue": "بدون داده",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 80
+              },
+              {
+                "color": "green",
+                "value": 90
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "بدون داده",
+                  "color": "#5a6070",
+                  "index": 0
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 13,
+      "type": "stat",
+      "title": "🔁 رفع بدون باز شدن دوباره (هدف 90 درصد)",
+      "gridPos": {
+        "x": 18,
+        "y": 7,
+        "w": 6,
+        "h": 5
+      },
+      "description": "سهم تیکت‌های تاییدشده که هیچ‌وقت از Review یا Done برنگشته‌اند.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${DS_POSTGRES}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${DS_POSTGRES}"
+          },
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "WITH asof AS (\n  SELECT GREATEST(last_full_sync, last_incremental_sync)::timestamptz AS ts FROM sync_status WHERE project_key = 'PARSCHAT'\n),\npicked AS (\n  SELECT t.key, t.summary, t.status, t.assignee, t.labels, t.root_cause, t.due_date,\n         t.created_at::timestamptz AS created, t.fix_time_given_at::timestamptz AS given,\n         (SELECT MIN(h.changed_at)::timestamptz FROM jira_status_history h\n           WHERE h.issue_key = t.key AND h.to_status IN ('Review', 'Done')) AS fixed,\n         EXISTS (SELECT 1 FROM jira_status_history h\n           WHERE h.issue_key = t.key AND h.from_status IN ('Review', 'Done')\n             AND h.to_status IN ('To Do', 'In Progress', 'Backlog')) AS reopened,\n         (SELECT MIN(h.changed_at)::timestamptz FROM jira_status_history h\n           WHERE h.issue_key = t.key AND h.to_status = 'Done') AS done\n  FROM jira_tasks_enhanced t\n  WHERE t.project = 'PARSCHAT'\n    AND t.last_synced > (SELECT last_full_sync - INTERVAL '1 hour' FROM sync_status WHERE project_key = 'PARSCHAT')\n    AND t.status <> 'Cancel'\n    AND $__timeFilter(t.created_at)\n    AND (('${scope}' = 'telegram' AND 'telegram-issue' = ANY(t.labels))\n      OR ('${scope}' = 'all' AND (t.task_type = 'Bug' OR 'telegram-issue' = ANY(t.labels))))\n    AND ('${channel}' = 'all' OR '${channel}' = ANY(t.labels))\n),\nanswered AS (\n  SELECT p.*, asof.ts AS asof,\n         (SELECT MIN(h.changed_at)::timestamptz FROM jira_status_history h\n           WHERE h.issue_key = p.key AND h.changed_at::timestamptz >= p.fixed\n             AND h.to_status IN ('Done', 'To Do', 'In Progress', 'Backlog')) AS answer\n  FROM picked p CROSS JOIN asof\n),\nsteps AS (\n  SELECT a.*,\n    (\n      SELECT COALESCE(SUM(GREATEST(0, EXTRACT(EPOCH FROM\n        LEAST(COALESCE(LEAST(a.given, a.fixed), a.asof) AT TIME ZONE 'Asia/Tehran', day + INTERVAL '18 hours')\n        - GREATEST(a.created AT TIME ZONE 'Asia/Tehran', day + INTERVAL '9 hours')))), 0) / 3600\n      FROM generate_series((a.created AT TIME ZONE 'Asia/Tehran')::date::timestamp,\n                           (COALESCE(LEAST(a.given, a.fixed), a.asof) AT TIME ZONE 'Asia/Tehran')::date::timestamp, INTERVAL '1 day') AS day\n      WHERE EXTRACT(DOW FROM day) <> 5\n        AND day::date <> ALL (string_to_array('${holidays}', ',')::date[])\n    ) AS response_hours,\n    (\n      SELECT COALESCE(SUM(GREATEST(0, EXTRACT(EPOCH FROM\n        LEAST(COALESCE(a.fixed, a.asof) AT TIME ZONE 'Asia/Tehran', day + INTERVAL '18 hours')\n        - GREATEST(a.created AT TIME ZONE 'Asia/Tehran', day + INTERVAL '9 hours')))), 0) / 3600\n      FROM generate_series((a.created AT TIME ZONE 'Asia/Tehran')::date::timestamp,\n                           (COALESCE(a.fixed, a.asof) AT TIME ZONE 'Asia/Tehran')::date::timestamp, INTERVAL '1 day') AS day\n      WHERE EXTRACT(DOW FROM day) <> 5\n        AND day::date <> ALL (string_to_array('${holidays}', ',')::date[])\n    ) AS fix_hours,\n    CASE WHEN a.fixed IS NOT NULL THEN (\n      SELECT COALESCE(SUM(GREATEST(0, EXTRACT(EPOCH FROM\n        LEAST(COALESCE(a.answer, a.asof) AT TIME ZONE 'Asia/Tehran', day + INTERVAL '18 hours')\n        - GREATEST(a.fixed AT TIME ZONE 'Asia/Tehran', day + INTERVAL '9 hours')))), 0) / 3600\n      FROM generate_series((a.fixed AT TIME ZONE 'Asia/Tehran')::date::timestamp,\n                           (COALESCE(a.answer, a.asof) AT TIME ZONE 'Asia/Tehran')::date::timestamp, INTERVAL '1 day') AS day\n      WHERE EXTRACT(DOW FROM day) <> 5\n        AND day::date <> ALL (string_to_array('${holidays}', ',')::date[])\n    ) END AS confirm_hours\n  FROM answered a\n),\ntickets AS (\n  SELECT s.*,\n    CASE WHEN response_hours > ${response_hours} THEN false WHEN COALESCE(given, fixed) IS NOT NULL THEN true END AS response_ok,\n    CASE WHEN fix_hours > ${fix_hours} THEN false WHEN fixed IS NOT NULL THEN true END AS fix_ok,\n    CASE WHEN fixed IS NULL THEN NULL WHEN confirm_hours > ${confirm_hours} THEN false\n         WHEN answer IS NOT NULL THEN true END AS confirm_ok,\n    CASE WHEN fixed IS NULL THEN NULL WHEN reopened THEN false\n         WHEN done IS NOT NULL THEN true END AS lasting_ok\n  FROM steps s\n)\nSELECT 100.0 * COUNT(*) FILTER (WHERE lasting_ok) / NULLIF(COUNT(lasting_ok), 0) AS percent FROM tickets"
+        }
+      ],
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "unit": "percent",
+          "decimals": 0,
+          "noValue": "بدون داده",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 80
+              },
+              {
+                "color": "green",
+                "value": 90
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "بدون داده",
+                  "color": "#5a6070",
+                  "index": 0
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 19,
+      "type": "stat",
+      "title": "⏱️ میانه زمان تا اعلام زمان رفع",
+      "gridPos": {
+        "x": 0,
+        "y": 12,
+        "w": 6,
+        "h": 4
+      },
+      "description": "میانه ساعت کاری، فقط برای تیکت‌هایی که مسئول زمان رفع آن‌ها را اعلام کرده است.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${DS_POSTGRES}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${DS_POSTGRES}"
+          },
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "WITH asof AS (\n  SELECT GREATEST(last_full_sync, last_incremental_sync)::timestamptz AS ts FROM sync_status WHERE project_key = 'PARSCHAT'\n),\npicked AS (\n  SELECT t.key, t.summary, t.status, t.assignee, t.labels, t.root_cause, t.due_date,\n         t.created_at::timestamptz AS created, t.fix_time_given_at::timestamptz AS given,\n         (SELECT MIN(h.changed_at)::timestamptz FROM jira_status_history h\n           WHERE h.issue_key = t.key AND h.to_status IN ('Review', 'Done')) AS fixed,\n         EXISTS (SELECT 1 FROM jira_status_history h\n           WHERE h.issue_key = t.key AND h.from_status IN ('Review', 'Done')\n             AND h.to_status IN ('To Do', 'In Progress', 'Backlog')) AS reopened,\n         (SELECT MIN(h.changed_at)::timestamptz FROM jira_status_history h\n           WHERE h.issue_key = t.key AND h.to_status = 'Done') AS done\n  FROM jira_tasks_enhanced t\n  WHERE t.project = 'PARSCHAT'\n    AND t.last_synced > (SELECT last_full_sync - INTERVAL '1 hour' FROM sync_status WHERE project_key = 'PARSCHAT')\n    AND t.status <> 'Cancel'\n    AND $__timeFilter(t.created_at)\n    AND (('${scope}' = 'telegram' AND 'telegram-issue' = ANY(t.labels))\n      OR ('${scope}' = 'all' AND (t.task_type = 'Bug' OR 'telegram-issue' = ANY(t.labels))))\n    AND ('${channel}' = 'all' OR '${channel}' = ANY(t.labels))\n),\nanswered AS (\n  SELECT p.*, asof.ts AS asof,\n         (SELECT MIN(h.changed_at)::timestamptz FROM jira_status_history h\n           WHERE h.issue_key = p.key AND h.changed_at::timestamptz >= p.fixed\n             AND h.to_status IN ('Done', 'To Do', 'In Progress', 'Backlog')) AS answer\n  FROM picked p CROSS JOIN asof\n),\nsteps AS (\n  SELECT a.*,\n    (\n      SELECT COALESCE(SUM(GREATEST(0, EXTRACT(EPOCH FROM\n        LEAST(COALESCE(LEAST(a.given, a.fixed), a.asof) AT TIME ZONE 'Asia/Tehran', day + INTERVAL '18 hours')\n        - GREATEST(a.created AT TIME ZONE 'Asia/Tehran', day + INTERVAL '9 hours')))), 0) / 3600\n      FROM generate_series((a.created AT TIME ZONE 'Asia/Tehran')::date::timestamp,\n                           (COALESCE(LEAST(a.given, a.fixed), a.asof) AT TIME ZONE 'Asia/Tehran')::date::timestamp, INTERVAL '1 day') AS day\n      WHERE EXTRACT(DOW FROM day) <> 5\n        AND day::date <> ALL (string_to_array('${holidays}', ',')::date[])\n    ) AS response_hours,\n    (\n      SELECT COALESCE(SUM(GREATEST(0, EXTRACT(EPOCH FROM\n        LEAST(COALESCE(a.fixed, a.asof) AT TIME ZONE 'Asia/Tehran', day + INTERVAL '18 hours')\n        - GREATEST(a.created AT TIME ZONE 'Asia/Tehran', day + INTERVAL '9 hours')))), 0) / 3600\n      FROM generate_series((a.created AT TIME ZONE 'Asia/Tehran')::date::timestamp,\n                           (COALESCE(a.fixed, a.asof) AT TIME ZONE 'Asia/Tehran')::date::timestamp, INTERVAL '1 day') AS day\n      WHERE EXTRACT(DOW FROM day) <> 5\n        AND day::date <> ALL (string_to_array('${holidays}', ',')::date[])\n    ) AS fix_hours,\n    CASE WHEN a.fixed IS NOT NULL THEN (\n      SELECT COALESCE(SUM(GREATEST(0, EXTRACT(EPOCH FROM\n        LEAST(COALESCE(a.answer, a.asof) AT TIME ZONE 'Asia/Tehran', day + INTERVAL '18 hours')\n        - GREATEST(a.fixed AT TIME ZONE 'Asia/Tehran', day + INTERVAL '9 hours')))), 0) / 3600\n      FROM generate_series((a.fixed AT TIME ZONE 'Asia/Tehran')::date::timestamp,\n                           (COALESCE(a.answer, a.asof) AT TIME ZONE 'Asia/Tehran')::date::timestamp, INTERVAL '1 day') AS day\n      WHERE EXTRACT(DOW FROM day) <> 5\n        AND day::date <> ALL (string_to_array('${holidays}', ',')::date[])\n    ) END AS confirm_hours\n  FROM answered a\n),\ntickets AS (\n  SELECT s.*,\n    CASE WHEN response_hours > ${response_hours} THEN false WHEN COALESCE(given, fixed) IS NOT NULL THEN true END AS response_ok,\n    CASE WHEN fix_hours > ${fix_hours} THEN false WHEN fixed IS NOT NULL THEN true END AS fix_ok,\n    CASE WHEN fixed IS NULL THEN NULL WHEN confirm_hours > ${confirm_hours} THEN false\n         WHEN answer IS NOT NULL THEN true END AS confirm_ok,\n    CASE WHEN fixed IS NULL THEN NULL WHEN reopened THEN false\n         WHEN done IS NOT NULL THEN true END AS lasting_ok\n  FROM steps s\n)\nSELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY response_hours) AS hours FROM tickets WHERE given IS NOT NULL"
+        }
+      ],
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "unit": "h",
+          "decimals": 1,
+          "noValue": "بدون داده",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "بدون داده",
+                  "color": "#5a6070",
+                  "index": 0
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 14,
+      "type": "stat",
+      "title": "⏱️ میانه زمان رفع",
+      "gridPos": {
+        "x": 6,
+        "y": 12,
+        "w": 6,
+        "h": 4
+      },
+      "description": "میانه ساعت کاری از ثبت تا اعلام رفع، فقط برای تیکت‌های رفع‌شده.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${DS_POSTGRES}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${DS_POSTGRES}"
+          },
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "WITH asof AS (\n  SELECT GREATEST(last_full_sync, last_incremental_sync)::timestamptz AS ts FROM sync_status WHERE project_key = 'PARSCHAT'\n),\npicked AS (\n  SELECT t.key, t.summary, t.status, t.assignee, t.labels, t.root_cause, t.due_date,\n         t.created_at::timestamptz AS created, t.fix_time_given_at::timestamptz AS given,\n         (SELECT MIN(h.changed_at)::timestamptz FROM jira_status_history h\n           WHERE h.issue_key = t.key AND h.to_status IN ('Review', 'Done')) AS fixed,\n         EXISTS (SELECT 1 FROM jira_status_history h\n           WHERE h.issue_key = t.key AND h.from_status IN ('Review', 'Done')\n             AND h.to_status IN ('To Do', 'In Progress', 'Backlog')) AS reopened,\n         (SELECT MIN(h.changed_at)::timestamptz FROM jira_status_history h\n           WHERE h.issue_key = t.key AND h.to_status = 'Done') AS done\n  FROM jira_tasks_enhanced t\n  WHERE t.project = 'PARSCHAT'\n    AND t.last_synced > (SELECT last_full_sync - INTERVAL '1 hour' FROM sync_status WHERE project_key = 'PARSCHAT')\n    AND t.status <> 'Cancel'\n    AND $__timeFilter(t.created_at)\n    AND (('${scope}' = 'telegram' AND 'telegram-issue' = ANY(t.labels))\n      OR ('${scope}' = 'all' AND (t.task_type = 'Bug' OR 'telegram-issue' = ANY(t.labels))))\n    AND ('${channel}' = 'all' OR '${channel}' = ANY(t.labels))\n),\nanswered AS (\n  SELECT p.*, asof.ts AS asof,\n         (SELECT MIN(h.changed_at)::timestamptz FROM jira_status_history h\n           WHERE h.issue_key = p.key AND h.changed_at::timestamptz >= p.fixed\n             AND h.to_status IN ('Done', 'To Do', 'In Progress', 'Backlog')) AS answer\n  FROM picked p CROSS JOIN asof\n),\nsteps AS (\n  SELECT a.*,\n    (\n      SELECT COALESCE(SUM(GREATEST(0, EXTRACT(EPOCH FROM\n        LEAST(COALESCE(LEAST(a.given, a.fixed), a.asof) AT TIME ZONE 'Asia/Tehran', day + INTERVAL '18 hours')\n        - GREATEST(a.created AT TIME ZONE 'Asia/Tehran', day + INTERVAL '9 hours')))), 0) / 3600\n      FROM generate_series((a.created AT TIME ZONE 'Asia/Tehran')::date::timestamp,\n                           (COALESCE(LEAST(a.given, a.fixed), a.asof) AT TIME ZONE 'Asia/Tehran')::date::timestamp, INTERVAL '1 day') AS day\n      WHERE EXTRACT(DOW FROM day) <> 5\n        AND day::date <> ALL (string_to_array('${holidays}', ',')::date[])\n    ) AS response_hours,\n    (\n      SELECT COALESCE(SUM(GREATEST(0, EXTRACT(EPOCH FROM\n        LEAST(COALESCE(a.fixed, a.asof) AT TIME ZONE 'Asia/Tehran', day + INTERVAL '18 hours')\n        - GREATEST(a.created AT TIME ZONE 'Asia/Tehran', day + INTERVAL '9 hours')))), 0) / 3600\n      FROM generate_series((a.created AT TIME ZONE 'Asia/Tehran')::date::timestamp,\n                           (COALESCE(a.fixed, a.asof) AT TIME ZONE 'Asia/Tehran')::date::timestamp, INTERVAL '1 day') AS day\n      WHERE EXTRACT(DOW FROM day) <> 5\n        AND day::date <> ALL (string_to_array('${holidays}', ',')::date[])\n    ) AS fix_hours,\n    CASE WHEN a.fixed IS NOT NULL THEN (\n      SELECT COALESCE(SUM(GREATEST(0, EXTRACT(EPOCH FROM\n        LEAST(COALESCE(a.answer, a.asof) AT TIME ZONE 'Asia/Tehran', day + INTERVAL '18 hours')\n        - GREATEST(a.fixed AT TIME ZONE 'Asia/Tehran', day + INTERVAL '9 hours')))), 0) / 3600\n      FROM generate_series((a.fixed AT TIME ZONE 'Asia/Tehran')::date::timestamp,\n                           (COALESCE(a.answer, a.asof) AT TIME ZONE 'Asia/Tehran')::date::timestamp, INTERVAL '1 day') AS day\n      WHERE EXTRACT(DOW FROM day) <> 5\n        AND day::date <> ALL (string_to_array('${holidays}', ',')::date[])\n    ) END AS confirm_hours\n  FROM answered a\n),\ntickets AS (\n  SELECT s.*,\n    CASE WHEN response_hours > ${response_hours} THEN false WHEN COALESCE(given, fixed) IS NOT NULL THEN true END AS response_ok,\n    CASE WHEN fix_hours > ${fix_hours} THEN false WHEN fixed IS NOT NULL THEN true END AS fix_ok,\n    CASE WHEN fixed IS NULL THEN NULL WHEN confirm_hours > ${confirm_hours} THEN false\n         WHEN answer IS NOT NULL THEN true END AS confirm_ok,\n    CASE WHEN fixed IS NULL THEN NULL WHEN reopened THEN false\n         WHEN done IS NOT NULL THEN true END AS lasting_ok\n  FROM steps s\n)\nSELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY fix_hours) AS hours FROM tickets WHERE fixed IS NOT NULL"
+        }
+      ],
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "unit": "h",
+          "decimals": 1,
+          "noValue": "بدون داده",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "بدون داده",
+                  "color": "#5a6070",
+                  "index": 0
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 15,
+      "type": "stat",
+      "title": "⏱️ میانه زمان پاسخ ثبت‌کننده",
+      "gridPos": {
+        "x": 12,
+        "y": 12,
+        "w": 6,
+        "h": 4
+      },
+      "description": "میانه ساعت کاری از اعلام رفع تا پاسخ ثبت‌کننده.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${DS_POSTGRES}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${DS_POSTGRES}"
+          },
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "WITH asof AS (\n  SELECT GREATEST(last_full_sync, last_incremental_sync)::timestamptz AS ts FROM sync_status WHERE project_key = 'PARSCHAT'\n),\npicked AS (\n  SELECT t.key, t.summary, t.status, t.assignee, t.labels, t.root_cause, t.due_date,\n         t.created_at::timestamptz AS created, t.fix_time_given_at::timestamptz AS given,\n         (SELECT MIN(h.changed_at)::timestamptz FROM jira_status_history h\n           WHERE h.issue_key = t.key AND h.to_status IN ('Review', 'Done')) AS fixed,\n         EXISTS (SELECT 1 FROM jira_status_history h\n           WHERE h.issue_key = t.key AND h.from_status IN ('Review', 'Done')\n             AND h.to_status IN ('To Do', 'In Progress', 'Backlog')) AS reopened,\n         (SELECT MIN(h.changed_at)::timestamptz FROM jira_status_history h\n           WHERE h.issue_key = t.key AND h.to_status = 'Done') AS done\n  FROM jira_tasks_enhanced t\n  WHERE t.project = 'PARSCHAT'\n    AND t.last_synced > (SELECT last_full_sync - INTERVAL '1 hour' FROM sync_status WHERE project_key = 'PARSCHAT')\n    AND t.status <> 'Cancel'\n    AND $__timeFilter(t.created_at)\n    AND (('${scope}' = 'telegram' AND 'telegram-issue' = ANY(t.labels))\n      OR ('${scope}' = 'all' AND (t.task_type = 'Bug' OR 'telegram-issue' = ANY(t.labels))))\n    AND ('${channel}' = 'all' OR '${channel}' = ANY(t.labels))\n),\nanswered AS (\n  SELECT p.*, asof.ts AS asof,\n         (SELECT MIN(h.changed_at)::timestamptz FROM jira_status_history h\n           WHERE h.issue_key = p.key AND h.changed_at::timestamptz >= p.fixed\n             AND h.to_status IN ('Done', 'To Do', 'In Progress', 'Backlog')) AS answer\n  FROM picked p CROSS JOIN asof\n),\nsteps AS (\n  SELECT a.*,\n    (\n      SELECT COALESCE(SUM(GREATEST(0, EXTRACT(EPOCH FROM\n        LEAST(COALESCE(LEAST(a.given, a.fixed), a.asof) AT TIME ZONE 'Asia/Tehran', day + INTERVAL '18 hours')\n        - GREATEST(a.created AT TIME ZONE 'Asia/Tehran', day + INTERVAL '9 hours')))), 0) / 3600\n      FROM generate_series((a.created AT TIME ZONE 'Asia/Tehran')::date::timestamp,\n                           (COALESCE(LEAST(a.given, a.fixed), a.asof) AT TIME ZONE 'Asia/Tehran')::date::timestamp, INTERVAL '1 day') AS day\n      WHERE EXTRACT(DOW FROM day) <> 5\n        AND day::date <> ALL (string_to_array('${holidays}', ',')::date[])\n    ) AS response_hours,\n    (\n      SELECT COALESCE(SUM(GREATEST(0, EXTRACT(EPOCH FROM\n        LEAST(COALESCE(a.fixed, a.asof) AT TIME ZONE 'Asia/Tehran', day + INTERVAL '18 hours')\n        - GREATEST(a.created AT TIME ZONE 'Asia/Tehran', day + INTERVAL '9 hours')))), 0) / 3600\n      FROM generate_series((a.created AT TIME ZONE 'Asia/Tehran')::date::timestamp,\n                           (COALESCE(a.fixed, a.asof) AT TIME ZONE 'Asia/Tehran')::date::timestamp, INTERVAL '1 day') AS day\n      WHERE EXTRACT(DOW FROM day) <> 5\n        AND day::date <> ALL (string_to_array('${holidays}', ',')::date[])\n    ) AS fix_hours,\n    CASE WHEN a.fixed IS NOT NULL THEN (\n      SELECT COALESCE(SUM(GREATEST(0, EXTRACT(EPOCH FROM\n        LEAST(COALESCE(a.answer, a.asof) AT TIME ZONE 'Asia/Tehran', day + INTERVAL '18 hours')\n        - GREATEST(a.fixed AT TIME ZONE 'Asia/Tehran', day + INTERVAL '9 hours')))), 0) / 3600\n      FROM generate_series((a.fixed AT TIME ZONE 'Asia/Tehran')::date::timestamp,\n                           (COALESCE(a.answer, a.asof) AT TIME ZONE 'Asia/Tehran')::date::timestamp, INTERVAL '1 day') AS day\n      WHERE EXTRACT(DOW FROM day) <> 5\n        AND day::date <> ALL (string_to_array('${holidays}', ',')::date[])\n    ) END AS confirm_hours\n  FROM answered a\n),\ntickets AS (\n  SELECT s.*,\n    CASE WHEN response_hours > ${response_hours} THEN false WHEN COALESCE(given, fixed) IS NOT NULL THEN true END AS response_ok,\n    CASE WHEN fix_hours > ${fix_hours} THEN false WHEN fixed IS NOT NULL THEN true END AS fix_ok,\n    CASE WHEN fixed IS NULL THEN NULL WHEN confirm_hours > ${confirm_hours} THEN false\n         WHEN answer IS NOT NULL THEN true END AS confirm_ok,\n    CASE WHEN fixed IS NULL THEN NULL WHEN reopened THEN false\n         WHEN done IS NOT NULL THEN true END AS lasting_ok\n  FROM steps s\n)\nSELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY confirm_hours) AS hours FROM tickets WHERE answer IS NOT NULL"
+        }
+      ],
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "unit": "h",
+          "decimals": 1,
+          "noValue": "بدون داده",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "بدون داده",
+                  "color": "#5a6070",
+                  "index": 0
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 16,
+      "type": "stat",
+      "title": "↩️ تیکت‌های بازشده دوباره",
+      "gridPos": {
+        "x": 18,
+        "y": 12,
+        "w": 6,
+        "h": 4
+      },
+      "description": "تعداد تیکت‌هایی که پس از اعلام رفع برگشته‌اند.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${DS_POSTGRES}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${DS_POSTGRES}"
+          },
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "WITH asof AS (\n  SELECT GREATEST(last_full_sync, last_incremental_sync)::timestamptz AS ts FROM sync_status WHERE project_key = 'PARSCHAT'\n),\npicked AS (\n  SELECT t.key, t.summary, t.status, t.assignee, t.labels, t.root_cause, t.due_date,\n         t.created_at::timestamptz AS created, t.fix_time_given_at::timestamptz AS given,\n         (SELECT MIN(h.changed_at)::timestamptz FROM jira_status_history h\n           WHERE h.issue_key = t.key AND h.to_status IN ('Review', 'Done')) AS fixed,\n         EXISTS (SELECT 1 FROM jira_status_history h\n           WHERE h.issue_key = t.key AND h.from_status IN ('Review', 'Done')\n             AND h.to_status IN ('To Do', 'In Progress', 'Backlog')) AS reopened,\n         (SELECT MIN(h.changed_at)::timestamptz FROM jira_status_history h\n           WHERE h.issue_key = t.key AND h.to_status = 'Done') AS done\n  FROM jira_tasks_enhanced t\n  WHERE t.project = 'PARSCHAT'\n    AND t.last_synced > (SELECT last_full_sync - INTERVAL '1 hour' FROM sync_status WHERE project_key = 'PARSCHAT')\n    AND t.status <> 'Cancel'\n    AND $__timeFilter(t.created_at)\n    AND (('${scope}' = 'telegram' AND 'telegram-issue' = ANY(t.labels))\n      OR ('${scope}' = 'all' AND (t.task_type = 'Bug' OR 'telegram-issue' = ANY(t.labels))))\n    AND ('${channel}' = 'all' OR '${channel}' = ANY(t.labels))\n),\nanswered AS (\n  SELECT p.*, asof.ts AS asof,\n         (SELECT MIN(h.changed_at)::timestamptz FROM jira_status_history h\n           WHERE h.issue_key = p.key AND h.changed_at::timestamptz >= p.fixed\n             AND h.to_status IN ('Done', 'To Do', 'In Progress', 'Backlog')) AS answer\n  FROM picked p CROSS JOIN asof\n),\nsteps AS (\n  SELECT a.*,\n    (\n      SELECT COALESCE(SUM(GREATEST(0, EXTRACT(EPOCH FROM\n        LEAST(COALESCE(LEAST(a.given, a.fixed), a.asof) AT TIME ZONE 'Asia/Tehran', day + INTERVAL '18 hours')\n        - GREATEST(a.created AT TIME ZONE 'Asia/Tehran', day + INTERVAL '9 hours')))), 0) / 3600\n      FROM generate_series((a.created AT TIME ZONE 'Asia/Tehran')::date::timestamp,\n                           (COALESCE(LEAST(a.given, a.fixed), a.asof) AT TIME ZONE 'Asia/Tehran')::date::timestamp, INTERVAL '1 day') AS day\n      WHERE EXTRACT(DOW FROM day) <> 5\n        AND day::date <> ALL (string_to_array('${holidays}', ',')::date[])\n    ) AS response_hours,\n    (\n      SELECT COALESCE(SUM(GREATEST(0, EXTRACT(EPOCH FROM\n        LEAST(COALESCE(a.fixed, a.asof) AT TIME ZONE 'Asia/Tehran', day + INTERVAL '18 hours')\n        - GREATEST(a.created AT TIME ZONE 'Asia/Tehran', day + INTERVAL '9 hours')))), 0) / 3600\n      FROM generate_series((a.created AT TIME ZONE 'Asia/Tehran')::date::timestamp,\n                           (COALESCE(a.fixed, a.asof) AT TIME ZONE 'Asia/Tehran')::date::timestamp, INTERVAL '1 day') AS day\n      WHERE EXTRACT(DOW FROM day) <> 5\n        AND day::date <> ALL (string_to_array('${holidays}', ',')::date[])\n    ) AS fix_hours,\n    CASE WHEN a.fixed IS NOT NULL THEN (\n      SELECT COALESCE(SUM(GREATEST(0, EXTRACT(EPOCH FROM\n        LEAST(COALESCE(a.answer, a.asof) AT TIME ZONE 'Asia/Tehran', day + INTERVAL '18 hours')\n        - GREATEST(a.fixed AT TIME ZONE 'Asia/Tehran', day + INTERVAL '9 hours')))), 0) / 3600\n      FROM generate_series((a.fixed AT TIME ZONE 'Asia/Tehran')::date::timestamp,\n                           (COALESCE(a.answer, a.asof) AT TIME ZONE 'Asia/Tehran')::date::timestamp, INTERVAL '1 day') AS day\n      WHERE EXTRACT(DOW FROM day) <> 5\n        AND day::date <> ALL (string_to_array('${holidays}', ',')::date[])\n    ) END AS confirm_hours\n  FROM answered a\n),\ntickets AS (\n  SELECT s.*,\n    CASE WHEN response_hours > ${response_hours} THEN false WHEN COALESCE(given, fixed) IS NOT NULL THEN true END AS response_ok,\n    CASE WHEN fix_hours > ${fix_hours} THEN false WHEN fixed IS NOT NULL THEN true END AS fix_ok,\n    CASE WHEN fixed IS NULL THEN NULL WHEN confirm_hours > ${confirm_hours} THEN false\n         WHEN answer IS NOT NULL THEN true END AS confirm_ok,\n    CASE WHEN fixed IS NULL THEN NULL WHEN reopened THEN false\n         WHEN done IS NOT NULL THEN true END AS lasting_ok\n  FROM steps s\n)\nSELECT COUNT(*) FILTER (WHERE reopened) AS reopened FROM tickets HAVING COUNT(*) > 0"
+        }
+      ],
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "unit": "short",
+          "decimals": 0,
+          "noValue": "بدون داده",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "special",
+              "options": {
+                "match": "null",
+                "result": {
+                  "text": "بدون داده",
+                  "color": "#5a6070",
+                  "index": 0
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 17,
+      "type": "table",
+      "title": "این درصدها از چند تیکت آمده است؟",
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 24,
+        "h": 7
+      },
+      "description": "هر درصد فقط از دو ستون اول ساخته می‌شود. وقتی تعداد کم است، درصد بالا به معنی عملکرد خوب نیست.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${DS_POSTGRES}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${DS_POSTGRES}"
+          },
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "WITH asof AS (\n  SELECT GREATEST(last_full_sync, last_incremental_sync)::timestamptz AS ts FROM sync_status WHERE project_key = 'PARSCHAT'\n),\npicked AS (\n  SELECT t.key, t.summary, t.status, t.assignee, t.labels, t.root_cause, t.due_date,\n         t.created_at::timestamptz AS created, t.fix_time_given_at::timestamptz AS given,\n         (SELECT MIN(h.changed_at)::timestamptz FROM jira_status_history h\n           WHERE h.issue_key = t.key AND h.to_status IN ('Review', 'Done')) AS fixed,\n         EXISTS (SELECT 1 FROM jira_status_history h\n           WHERE h.issue_key = t.key AND h.from_status IN ('Review', 'Done')\n             AND h.to_status IN ('To Do', 'In Progress', 'Backlog')) AS reopened,\n         (SELECT MIN(h.changed_at)::timestamptz FROM jira_status_history h\n           WHERE h.issue_key = t.key AND h.to_status = 'Done') AS done\n  FROM jira_tasks_enhanced t\n  WHERE t.project = 'PARSCHAT'\n    AND t.last_synced > (SELECT last_full_sync - INTERVAL '1 hour' FROM sync_status WHERE project_key = 'PARSCHAT')\n    AND t.status <> 'Cancel'\n    AND $__timeFilter(t.created_at)\n    AND (('${scope}' = 'telegram' AND 'telegram-issue' = ANY(t.labels))\n      OR ('${scope}' = 'all' AND (t.task_type = 'Bug' OR 'telegram-issue' = ANY(t.labels))))\n    AND ('${channel}' = 'all' OR '${channel}' = ANY(t.labels))\n),\nanswered AS (\n  SELECT p.*, asof.ts AS asof,\n         (SELECT MIN(h.changed_at)::timestamptz FROM jira_status_history h\n           WHERE h.issue_key = p.key AND h.changed_at::timestamptz >= p.fixed\n             AND h.to_status IN ('Done', 'To Do', 'In Progress', 'Backlog')) AS answer\n  FROM picked p CROSS JOIN asof\n),\nsteps AS (\n  SELECT a.*,\n    (\n      SELECT COALESCE(SUM(GREATEST(0, EXTRACT(EPOCH FROM\n        LEAST(COALESCE(LEAST(a.given, a.fixed), a.asof) AT TIME ZONE 'Asia/Tehran', day + INTERVAL '18 hours')\n        - GREATEST(a.created AT TIME ZONE 'Asia/Tehran', day + INTERVAL '9 hours')))), 0) / 3600\n      FROM generate_series((a.created AT TIME ZONE 'Asia/Tehran')::date::timestamp,\n                           (COALESCE(LEAST(a.given, a.fixed), a.asof) AT TIME ZONE 'Asia/Tehran')::date::timestamp, INTERVAL '1 day') AS day\n      WHERE EXTRACT(DOW FROM day) <> 5\n        AND day::date <> ALL (string_to_array('${holidays}', ',')::date[])\n    ) AS response_hours,\n    (\n      SELECT COALESCE(SUM(GREATEST(0, EXTRACT(EPOCH FROM\n        LEAST(COALESCE(a.fixed, a.asof) AT TIME ZONE 'Asia/Tehran', day + INTERVAL '18 hours')\n        - GREATEST(a.created AT TIME ZONE 'Asia/Tehran', day + INTERVAL '9 hours')))), 0) / 3600\n      FROM generate_series((a.created AT TIME ZONE 'Asia/Tehran')::date::timestamp,\n                           (COALESCE(a.fixed, a.asof) AT TIME ZONE 'Asia/Tehran')::date::timestamp, INTERVAL '1 day') AS day\n      WHERE EXTRACT(DOW FROM day) <> 5\n        AND day::date <> ALL (string_to_array('${holidays}', ',')::date[])\n    ) AS fix_hours,\n    CASE WHEN a.fixed IS NOT NULL THEN (\n      SELECT COALESCE(SUM(GREATEST(0, EXTRACT(EPOCH FROM\n        LEAST(COALESCE(a.answer, a.asof) AT TIME ZONE 'Asia/Tehran', day + INTERVAL '18 hours')\n        - GREATEST(a.fixed AT TIME ZONE 'Asia/Tehran', day + INTERVAL '9 hours')))), 0) / 3600\n      FROM generate_series((a.fixed AT TIME ZONE 'Asia/Tehran')::date::timestamp,\n                           (COALESCE(a.answer, a.asof) AT TIME ZONE 'Asia/Tehran')::date::timestamp, INTERVAL '1 day') AS day\n      WHERE EXTRACT(DOW FROM day) <> 5\n        AND day::date <> ALL (string_to_array('${holidays}', ',')::date[])\n    ) END AS confirm_hours\n  FROM answered a\n),\ntickets AS (\n  SELECT s.*,\n    CASE WHEN response_hours > ${response_hours} THEN false WHEN COALESCE(given, fixed) IS NOT NULL THEN true END AS response_ok,\n    CASE WHEN fix_hours > ${fix_hours} THEN false WHEN fixed IS NOT NULL THEN true END AS fix_ok,\n    CASE WHEN fixed IS NULL THEN NULL WHEN confirm_hours > ${confirm_hours} THEN false\n         WHEN answer IS NOT NULL THEN true END AS confirm_ok,\n    CASE WHEN fixed IS NULL THEN NULL WHEN reopened THEN false\n         WHEN done IS NOT NULL THEN true END AS lasting_ok\n  FROM steps s\n)\nSELECT kr AS \"نتیجه کلیدی\", met AS \"رعایت شد\", missed AS \"رعایت نشد\", waiting AS \"هنوز مشخص نیست\", note AS \"توضیح\" FROM (\n  SELECT 1 AS n, 'اعلام زمان رفع ظرف 2 ساعت کاری' AS kr, COUNT(*) FILTER (WHERE response_ok) AS met, COUNT(*) FILTER (WHERE NOT response_ok) AS missed, COUNT(*) FILTER (WHERE response_ok IS NULL) AS waiting, 'نامشخص یعنی زمان رفع اعلام نشده و هنوز مهلت دارد' AS note FROM tickets\n  UNION ALL\n  SELECT 2, 'رفع ظرف 18 ساعت کاری', COUNT(*) FILTER (WHERE fix_ok), COUNT(*) FILTER (WHERE NOT fix_ok), COUNT(*) FILTER (WHERE fix_ok IS NULL), 'نامشخص یعنی باز است و هنوز مهلت دارد' FROM tickets\n  UNION ALL\n  SELECT 3, 'پاسخ ثبت‌کننده ظرف 9 ساعت کاری', COUNT(*) FILTER (WHERE confirm_ok), COUNT(*) FILTER (WHERE NOT confirm_ok), COUNT(*) FILTER (WHERE confirm_ok IS NULL), 'نامشخص یعنی هنوز رفع نشده یا در مهلت تایید است' FROM tickets\n  UNION ALL\n  SELECT 4, 'رفع بدون باز شدن دوباره', COUNT(*) FILTER (WHERE lasting_ok), COUNT(*) FILTER (WHERE NOT lasting_ok), COUNT(*) FILTER (WHERE lasting_ok IS NULL), 'نامشخص یعنی هنوز تایید نشده است' FROM tickets\n) results ORDER BY n"
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "filterable": true,
+            "align": "auto"
+          },
+          "noValue": "-"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "توضیح"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 420
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 20,
+      "type": "row",
+      "title": "📈 روند هفتگی",
+      "gridPos": {
+        "x": 0,
+        "y": 23,
+        "w": 24,
+        "h": 1
+      },
+      "collapsed": false,
+      "panels": []
+    },
+    {
+      "id": 24,
+      "type": "timeseries",
+      "title": "اعلام زمان رفع ظرف 2 ساعت کاری",
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 6,
+        "h": 8
+      },
+      "description": "سهم تیکت‌هایی که معیار را رعایت کردند، بر اساس هفته ثبت تیکت (شنبه تا جمعه).",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${DS_POSTGRES}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${DS_POSTGRES}"
+          },
+          "refId": "A",
+          "format": "time_series",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "WITH asof AS (\n  SELECT GREATEST(last_full_sync, last_incremental_sync)::timestamptz AS ts FROM sync_status WHERE project_key = 'PARSCHAT'\n),\npicked AS (\n  SELECT t.key, t.summary, t.status, t.assignee, t.labels, t.root_cause, t.due_date,\n         t.created_at::timestamptz AS created, t.fix_time_given_at::timestamptz AS given,\n         (SELECT MIN(h.changed_at)::timestamptz FROM jira_status_history h\n           WHERE h.issue_key = t.key AND h.to_status IN ('Review', 'Done')) AS fixed,\n         EXISTS (SELECT 1 FROM jira_status_history h\n           WHERE h.issue_key = t.key AND h.from_status IN ('Review', 'Done')\n             AND h.to_status IN ('To Do', 'In Progress', 'Backlog')) AS reopened,\n         (SELECT MIN(h.changed_at)::timestamptz FROM jira_status_history h\n           WHERE h.issue_key = t.key AND h.to_status = 'Done') AS done\n  FROM jira_tasks_enhanced t\n  WHERE t.project = 'PARSCHAT'\n    AND t.last_synced > (SELECT last_full_sync - INTERVAL '1 hour' FROM sync_status WHERE project_key = 'PARSCHAT')\n    AND t.status <> 'Cancel'\n    AND $__timeFilter(t.created_at)\n    AND (('${scope}' = 'telegram' AND 'telegram-issue' = ANY(t.labels))\n      OR ('${scope}' = 'all' AND (t.task_type = 'Bug' OR 'telegram-issue' = ANY(t.labels))))\n    AND ('${channel}' = 'all' OR '${channel}' = ANY(t.labels))\n),\nanswered AS (\n  SELECT p.*, asof.ts AS asof,\n         (SELECT MIN(h.changed_at)::timestamptz FROM jira_status_history h\n           WHERE h.issue_key = p.key AND h.changed_at::timestamptz >= p.fixed\n             AND h.to_status IN ('Done', 'To Do', 'In Progress', 'Backlog')) AS answer\n  FROM picked p CROSS JOIN asof\n),\nsteps AS (\n  SELECT a.*,\n    (\n      SELECT COALESCE(SUM(GREATEST(0, EXTRACT(EPOCH FROM\n        LEAST(COALESCE(LEAST(a.given, a.fixed), a.asof) AT TIME ZONE 'Asia/Tehran', day + INTERVAL '18 hours')\n        - GREATEST(a.created AT TIME ZONE 'Asia/Tehran', day + INTERVAL '9 hours')))), 0) / 3600\n      FROM generate_series((a.created AT TIME ZONE 'Asia/Tehran')::date::timestamp,\n                           (COALESCE(LEAST(a.given, a.fixed), a.asof) AT TIME ZONE 'Asia/Tehran')::date::timestamp, INTERVAL '1 day') AS day\n      WHERE EXTRACT(DOW FROM day) <> 5\n        AND day::date <> ALL (string_to_array('${holidays}', ',')::date[])\n    ) AS response_hours,\n    (\n      SELECT COALESCE(SUM(GREATEST(0, EXTRACT(EPOCH FROM\n        LEAST(COALESCE(a.fixed, a.asof) AT TIME ZONE 'Asia/Tehran', day + INTERVAL '18 hours')\n        - GREATEST(a.created AT TIME ZONE 'Asia/Tehran', day + INTERVAL '9 hours')))), 0) / 3600\n      FROM generate_series((a.created AT TIME ZONE 'Asia/Tehran')::date::timestamp,\n                           (COALESCE(a.fixed, a.asof) AT TIME ZONE 'Asia/Tehran')::date::timestamp, INTERVAL '1 day') AS day\n      WHERE EXTRACT(DOW FROM day) <> 5\n        AND day::date <> ALL (string_to_array('${holidays}', ',')::date[])\n    ) AS fix_hours,\n    CASE WHEN a.fixed IS NOT NULL THEN (\n      SELECT COALESCE(SUM(GREATEST(0, EXTRACT(EPOCH FROM\n        LEAST(COALESCE(a.answer, a.asof) AT TIME ZONE 'Asia/Tehran', day + INTERVAL '18 hours')\n        - GREATEST(a.fixed AT TIME ZONE 'Asia/Tehran', day + INTERVAL '9 hours')))), 0) / 3600\n      FROM generate_series((a.fixed AT TIME ZONE 'Asia/Tehran')::date::timestamp,\n                           (COALESCE(a.answer, a.asof) AT TIME ZONE 'Asia/Tehran')::date::timestamp, INTERVAL '1 day') AS day\n      WHERE EXTRACT(DOW FROM day) <> 5\n        AND day::date <> ALL (string_to_array('${holidays}', ',')::date[])\n    ) END AS confirm_hours\n  FROM answered a\n),\ntickets AS (\n  SELECT s.*,\n    CASE WHEN response_hours > ${response_hours} THEN false WHEN COALESCE(given, fixed) IS NOT NULL THEN true END AS response_ok,\n    CASE WHEN fix_hours > ${fix_hours} THEN false WHEN fixed IS NOT NULL THEN true END AS fix_ok,\n    CASE WHEN fixed IS NULL THEN NULL WHEN confirm_hours > ${confirm_hours} THEN false\n         WHEN answer IS NOT NULL THEN true END AS confirm_ok,\n    CASE WHEN fixed IS NULL THEN NULL WHEN reopened THEN false\n         WHEN done IS NOT NULL THEN true END AS lasting_ok\n  FROM steps s\n)\nSELECT (date_trunc('week', (created AT TIME ZONE 'Asia/Tehran') + INTERVAL '2 days') - INTERVAL '2 days') AT TIME ZONE 'Asia/Tehran' AS \"time\",\n  100.0 * COUNT(*) FILTER (WHERE response_ok) / COUNT(response_ok) AS \"نتیجه\",\n  ${response_target}::float AS \"هدف\"\nFROM tickets WHERE response_ok IS NOT NULL GROUP BY 1 ORDER BY 1"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "showPoints": "always",
+            "pointSize": 7,
+            "spanNulls": true
+          },
+          "unit": "percent",
+          "min": 0,
+          "noValue": "بدون داده",
+          "max": 100
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "نتیجه"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "هدف"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    8,
+                    6
+                  ]
+                }
+              },
+              {
+                "id": "custom.showPoints",
+                "value": "never"
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 21,
+      "type": "timeseries",
+      "title": "رفع ظرف 18 ساعت کاری",
+      "gridPos": {
+        "x": 6,
+        "y": 24,
+        "w": 6,
+        "h": 8
+      },
+      "description": "سهم تیکت‌هایی که معیار را رعایت کردند، بر اساس هفته ثبت تیکت (شنبه تا جمعه).",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${DS_POSTGRES}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${DS_POSTGRES}"
+          },
+          "refId": "A",
+          "format": "time_series",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "WITH asof AS (\n  SELECT GREATEST(last_full_sync, last_incremental_sync)::timestamptz AS ts FROM sync_status WHERE project_key = 'PARSCHAT'\n),\npicked AS (\n  SELECT t.key, t.summary, t.status, t.assignee, t.labels, t.root_cause, t.due_date,\n         t.created_at::timestamptz AS created, t.fix_time_given_at::timestamptz AS given,\n         (SELECT MIN(h.changed_at)::timestamptz FROM jira_status_history h\n           WHERE h.issue_key = t.key AND h.to_status IN ('Review', 'Done')) AS fixed,\n         EXISTS (SELECT 1 FROM jira_status_history h\n           WHERE h.issue_key = t.key AND h.from_status IN ('Review', 'Done')\n             AND h.to_status IN ('To Do', 'In Progress', 'Backlog')) AS reopened,\n         (SELECT MIN(h.changed_at)::timestamptz FROM jira_status_history h\n           WHERE h.issue_key = t.key AND h.to_status = 'Done') AS done\n  FROM jira_tasks_enhanced t\n  WHERE t.project = 'PARSCHAT'\n    AND t.last_synced > (SELECT last_full_sync - INTERVAL '1 hour' FROM sync_status WHERE project_key = 'PARSCHAT')\n    AND t.status <> 'Cancel'\n    AND $__timeFilter(t.created_at)\n    AND (('${scope}' = 'telegram' AND 'telegram-issue' = ANY(t.labels))\n      OR ('${scope}' = 'all' AND (t.task_type = 'Bug' OR 'telegram-issue' = ANY(t.labels))))\n    AND ('${channel}' = 'all' OR '${channel}' = ANY(t.labels))\n),\nanswered AS (\n  SELECT p.*, asof.ts AS asof,\n         (SELECT MIN(h.changed_at)::timestamptz FROM jira_status_history h\n           WHERE h.issue_key = p.key AND h.changed_at::timestamptz >= p.fixed\n             AND h.to_status IN ('Done', 'To Do', 'In Progress', 'Backlog')) AS answer\n  FROM picked p CROSS JOIN asof\n),\nsteps AS (\n  SELECT a.*,\n    (\n      SELECT COALESCE(SUM(GREATEST(0, EXTRACT(EPOCH FROM\n        LEAST(COALESCE(LEAST(a.given, a.fixed), a.asof) AT TIME ZONE 'Asia/Tehran', day + INTERVAL '18 hours')\n        - GREATEST(a.created AT TIME ZONE 'Asia/Tehran', day + INTERVAL '9 hours')))), 0) / 3600\n      FROM generate_series((a.created AT TIME ZONE 'Asia/Tehran')::date::timestamp,\n                           (COALESCE(LEAST(a.given, a.fixed), a.asof) AT TIME ZONE 'Asia/Tehran')::date::timestamp, INTERVAL '1 day') AS day\n      WHERE EXTRACT(DOW FROM day) <> 5\n        AND day::date <> ALL (string_to_array('${holidays}', ',')::date[])\n    ) AS response_hours,\n    (\n      SELECT COALESCE(SUM(GREATEST(0, EXTRACT(EPOCH FROM\n        LEAST(COALESCE(a.fixed, a.asof) AT TIME ZONE 'Asia/Tehran', day + INTERVAL '18 hours')\n        - GREATEST(a.created AT TIME ZONE 'Asia/Tehran', day + INTERVAL '9 hours')))), 0) / 3600\n      FROM generate_series((a.created AT TIME ZONE 'Asia/Tehran')::date::timestamp,\n                           (COALESCE(a.fixed, a.asof) AT TIME ZONE 'Asia/Tehran')::date::timestamp, INTERVAL '1 day') AS day\n      WHERE EXTRACT(DOW FROM day) <> 5\n        AND day::date <> ALL (string_to_array('${holidays}', ',')::date[])\n    ) AS fix_hours,\n    CASE WHEN a.fixed IS NOT NULL THEN (\n      SELECT COALESCE(SUM(GREATEST(0, EXTRACT(EPOCH FROM\n        LEAST(COALESCE(a.answer, a.asof) AT TIME ZONE 'Asia/Tehran', day + INTERVAL '18 hours')\n        - GREATEST(a.fixed AT TIME ZONE 'Asia/Tehran', day + INTERVAL '9 hours')))), 0) / 3600\n      FROM generate_series((a.fixed AT TIME ZONE 'Asia/Tehran')::date::timestamp,\n                           (COALESCE(a.answer, a.asof) AT TIME ZONE 'Asia/Tehran')::date::timestamp, INTERVAL '1 day') AS day\n      WHERE EXTRACT(DOW FROM day) <> 5\n        AND day::date <> ALL (string_to_array('${holidays}', ',')::date[])\n    ) END AS confirm_hours\n  FROM answered a\n),\ntickets AS (\n  SELECT s.*,\n    CASE WHEN response_hours > ${response_hours} THEN false WHEN COALESCE(given, fixed) IS NOT NULL THEN true END AS response_ok,\n    CASE WHEN fix_hours > ${fix_hours} THEN false WHEN fixed IS NOT NULL THEN true END AS fix_ok,\n    CASE WHEN fixed IS NULL THEN NULL WHEN confirm_hours > ${confirm_hours} THEN false\n         WHEN answer IS NOT NULL THEN true END AS confirm_ok,\n    CASE WHEN fixed IS NULL THEN NULL WHEN reopened THEN false\n         WHEN done IS NOT NULL THEN true END AS lasting_ok\n  FROM steps s\n)\nSELECT (date_trunc('week', (created AT TIME ZONE 'Asia/Tehran') + INTERVAL '2 days') - INTERVAL '2 days') AT TIME ZONE 'Asia/Tehran' AS \"time\",\n  100.0 * COUNT(*) FILTER (WHERE fix_ok) / COUNT(fix_ok) AS \"نتیجه\",\n  ${fix_target}::float AS \"هدف\"\nFROM tickets WHERE fix_ok IS NOT NULL GROUP BY 1 ORDER BY 1"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "showPoints": "always",
+            "pointSize": 7,
+            "spanNulls": true
+          },
+          "unit": "percent",
+          "min": 0,
+          "noValue": "بدون داده",
+          "max": 100
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "نتیجه"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "هدف"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    8,
+                    6
+                  ]
+                }
+              },
+              {
+                "id": "custom.showPoints",
+                "value": "never"
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 22,
+      "type": "timeseries",
+      "title": "پاسخ ثبت‌کننده ظرف 9 ساعت کاری",
+      "gridPos": {
+        "x": 12,
+        "y": 24,
+        "w": 6,
+        "h": 8
+      },
+      "description": "سهم تیکت‌هایی که معیار را رعایت کردند، بر اساس هفته ثبت تیکت (شنبه تا جمعه).",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${DS_POSTGRES}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${DS_POSTGRES}"
+          },
+          "refId": "A",
+          "format": "time_series",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "WITH asof AS (\n  SELECT GREATEST(last_full_sync, last_incremental_sync)::timestamptz AS ts FROM sync_status WHERE project_key = 'PARSCHAT'\n),\npicked AS (\n  SELECT t.key, t.summary, t.status, t.assignee, t.labels, t.root_cause, t.due_date,\n         t.created_at::timestamptz AS created, t.fix_time_given_at::timestamptz AS given,\n         (SELECT MIN(h.changed_at)::timestamptz FROM jira_status_history h\n           WHERE h.issue_key = t.key AND h.to_status IN ('Review', 'Done')) AS fixed,\n         EXISTS (SELECT 1 FROM jira_status_history h\n           WHERE h.issue_key = t.key AND h.from_status IN ('Review', 'Done')\n             AND h.to_status IN ('To Do', 'In Progress', 'Backlog')) AS reopened,\n         (SELECT MIN(h.changed_at)::timestamptz FROM jira_status_history h\n           WHERE h.issue_key = t.key AND h.to_status = 'Done') AS done\n  FROM jira_tasks_enhanced t\n  WHERE t.project = 'PARSCHAT'\n    AND t.last_synced > (SELECT last_full_sync - INTERVAL '1 hour' FROM sync_status WHERE project_key = 'PARSCHAT')\n    AND t.status <> 'Cancel'\n    AND $__timeFilter(t.created_at)\n    AND (('${scope}' = 'telegram' AND 'telegram-issue' = ANY(t.labels))\n      OR ('${scope}' = 'all' AND (t.task_type = 'Bug' OR 'telegram-issue' = ANY(t.labels))))\n    AND ('${channel}' = 'all' OR '${channel}' = ANY(t.labels))\n),\nanswered AS (\n  SELECT p.*, asof.ts AS asof,\n         (SELECT MIN(h.changed_at)::timestamptz FROM jira_status_history h\n           WHERE h.issue_key = p.key AND h.changed_at::timestamptz >= p.fixed\n             AND h.to_status IN ('Done', 'To Do', 'In Progress', 'Backlog')) AS answer\n  FROM picked p CROSS JOIN asof\n),\nsteps AS (\n  SELECT a.*,\n    (\n      SELECT COALESCE(SUM(GREATEST(0, EXTRACT(EPOCH FROM\n        LEAST(COALESCE(LEAST(a.given, a.fixed), a.asof) AT TIME ZONE 'Asia/Tehran', day + INTERVAL '18 hours')\n        - GREATEST(a.created AT TIME ZONE 'Asia/Tehran', day + INTERVAL '9 hours')))), 0) / 3600\n      FROM generate_series((a.created AT TIME ZONE 'Asia/Tehran')::date::timestamp,\n                           (COALESCE(LEAST(a.given, a.fixed), a.asof) AT TIME ZONE 'Asia/Tehran')::date::timestamp, INTERVAL '1 day') AS day\n      WHERE EXTRACT(DOW FROM day) <> 5\n        AND day::date <> ALL (string_to_array('${holidays}', ',')::date[])\n    ) AS response_hours,\n    (\n      SELECT COALESCE(SUM(GREATEST(0, EXTRACT(EPOCH FROM\n        LEAST(COALESCE(a.fixed, a.asof) AT TIME ZONE 'Asia/Tehran', day + INTERVAL '18 hours')\n        - GREATEST(a.created AT TIME ZONE 'Asia/Tehran', day + INTERVAL '9 hours')))), 0) / 3600\n      FROM generate_series((a.created AT TIME ZONE 'Asia/Tehran')::date::timestamp,\n                           (COALESCE(a.fixed, a.asof) AT TIME ZONE 'Asia/Tehran')::date::timestamp, INTERVAL '1 day') AS day\n      WHERE EXTRACT(DOW FROM day) <> 5\n        AND day::date <> ALL (string_to_array('${holidays}', ',')::date[])\n    ) AS fix_hours,\n    CASE WHEN a.fixed IS NOT NULL THEN (\n      SELECT COALESCE(SUM(GREATEST(0, EXTRACT(EPOCH FROM\n        LEAST(COALESCE(a.answer, a.asof) AT TIME ZONE 'Asia/Tehran', day + INTERVAL '18 hours')\n        - GREATEST(a.fixed AT TIME ZONE 'Asia/Tehran', day + INTERVAL '9 hours')))), 0) / 3600\n      FROM generate_series((a.fixed AT TIME ZONE 'Asia/Tehran')::date::timestamp,\n                           (COALESCE(a.answer, a.asof) AT TIME ZONE 'Asia/Tehran')::date::timestamp, INTERVAL '1 day') AS day\n      WHERE EXTRACT(DOW FROM day) <> 5\n        AND day::date <> ALL (string_to_array('${holidays}', ',')::date[])\n    ) END AS confirm_hours\n  FROM answered a\n),\ntickets AS (\n  SELECT s.*,\n    CASE WHEN response_hours > ${response_hours} THEN false WHEN COALESCE(given, fixed) IS NOT NULL THEN true END AS response_ok,\n    CASE WHEN fix_hours > ${fix_hours} THEN false WHEN fixed IS NOT NULL THEN true END AS fix_ok,\n    CASE WHEN fixed IS NULL THEN NULL WHEN confirm_hours > ${confirm_hours} THEN false\n         WHEN answer IS NOT NULL THEN true END AS confirm_ok,\n    CASE WHEN fixed IS NULL THEN NULL WHEN reopened THEN false\n         WHEN done IS NOT NULL THEN true END AS lasting_ok\n  FROM steps s\n)\nSELECT (date_trunc('week', (created AT TIME ZONE 'Asia/Tehran') + INTERVAL '2 days') - INTERVAL '2 days') AT TIME ZONE 'Asia/Tehran' AS \"time\",\n  100.0 * COUNT(*) FILTER (WHERE confirm_ok) / COUNT(confirm_ok) AS \"نتیجه\",\n  ${confirm_target}::float AS \"هدف\"\nFROM tickets WHERE confirm_ok IS NOT NULL GROUP BY 1 ORDER BY 1"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "showPoints": "always",
+            "pointSize": 7,
+            "spanNulls": true
+          },
+          "unit": "percent",
+          "min": 0,
+          "noValue": "بدون داده",
+          "max": 100
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "نتیجه"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "هدف"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    8,
+                    6
+                  ]
+                }
+              },
+              {
+                "id": "custom.showPoints",
+                "value": "never"
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 23,
+      "type": "timeseries",
+      "title": "رفع بدون باز شدن دوباره",
+      "gridPos": {
+        "x": 18,
+        "y": 24,
+        "w": 6,
+        "h": 8
+      },
+      "description": "سهم تیکت‌هایی که معیار را رعایت کردند، بر اساس هفته ثبت تیکت (شنبه تا جمعه).",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${DS_POSTGRES}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${DS_POSTGRES}"
+          },
+          "refId": "A",
+          "format": "time_series",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "WITH asof AS (\n  SELECT GREATEST(last_full_sync, last_incremental_sync)::timestamptz AS ts FROM sync_status WHERE project_key = 'PARSCHAT'\n),\npicked AS (\n  SELECT t.key, t.summary, t.status, t.assignee, t.labels, t.root_cause, t.due_date,\n         t.created_at::timestamptz AS created, t.fix_time_given_at::timestamptz AS given,\n         (SELECT MIN(h.changed_at)::timestamptz FROM jira_status_history h\n           WHERE h.issue_key = t.key AND h.to_status IN ('Review', 'Done')) AS fixed,\n         EXISTS (SELECT 1 FROM jira_status_history h\n           WHERE h.issue_key = t.key AND h.from_status IN ('Review', 'Done')\n             AND h.to_status IN ('To Do', 'In Progress', 'Backlog')) AS reopened,\n         (SELECT MIN(h.changed_at)::timestamptz FROM jira_status_history h\n           WHERE h.issue_key = t.key AND h.to_status = 'Done') AS done\n  FROM jira_tasks_enhanced t\n  WHERE t.project = 'PARSCHAT'\n    AND t.last_synced > (SELECT last_full_sync - INTERVAL '1 hour' FROM sync_status WHERE project_key = 'PARSCHAT')\n    AND t.status <> 'Cancel'\n    AND $__timeFilter(t.created_at)\n    AND (('${scope}' = 'telegram' AND 'telegram-issue' = ANY(t.labels))\n      OR ('${scope}' = 'all' AND (t.task_type = 'Bug' OR 'telegram-issue' = ANY(t.labels))))\n    AND ('${channel}' = 'all' OR '${channel}' = ANY(t.labels))\n),\nanswered AS (\n  SELECT p.*, asof.ts AS asof,\n         (SELECT MIN(h.changed_at)::timestamptz FROM jira_status_history h\n           WHERE h.issue_key = p.key AND h.changed_at::timestamptz >= p.fixed\n             AND h.to_status IN ('Done', 'To Do', 'In Progress', 'Backlog')) AS answer\n  FROM picked p CROSS JOIN asof\n),\nsteps AS (\n  SELECT a.*,\n    (\n      SELECT COALESCE(SUM(GREATEST(0, EXTRACT(EPOCH FROM\n        LEAST(COALESCE(LEAST(a.given, a.fixed), a.asof) AT TIME ZONE 'Asia/Tehran', day + INTERVAL '18 hours')\n        - GREATEST(a.created AT TIME ZONE 'Asia/Tehran', day + INTERVAL '9 hours')))), 0) / 3600\n      FROM generate_series((a.created AT TIME ZONE 'Asia/Tehran')::date::timestamp,\n                           (COALESCE(LEAST(a.given, a.fixed), a.asof) AT TIME ZONE 'Asia/Tehran')::date::timestamp, INTERVAL '1 day') AS day\n      WHERE EXTRACT(DOW FROM day) <> 5\n        AND day::date <> ALL (string_to_array('${holidays}', ',')::date[])\n    ) AS response_hours,\n    (\n      SELECT COALESCE(SUM(GREATEST(0, EXTRACT(EPOCH FROM\n        LEAST(COALESCE(a.fixed, a.asof) AT TIME ZONE 'Asia/Tehran', day + INTERVAL '18 hours')\n        - GREATEST(a.created AT TIME ZONE 'Asia/Tehran', day + INTERVAL '9 hours')))), 0) / 3600\n      FROM generate_series((a.created AT TIME ZONE 'Asia/Tehran')::date::timestamp,\n                           (COALESCE(a.fixed, a.asof) AT TIME ZONE 'Asia/Tehran')::date::timestamp, INTERVAL '1 day') AS day\n      WHERE EXTRACT(DOW FROM day) <> 5\n        AND day::date <> ALL (string_to_array('${holidays}', ',')::date[])\n    ) AS fix_hours,\n    CASE WHEN a.fixed IS NOT NULL THEN (\n      SELECT COALESCE(SUM(GREATEST(0, EXTRACT(EPOCH FROM\n        LEAST(COALESCE(a.answer, a.asof) AT TIME ZONE 'Asia/Tehran', day + INTERVAL '18 hours')\n        - GREATEST(a.fixed AT TIME ZONE 'Asia/Tehran', day + INTERVAL '9 hours')))), 0) / 3600\n      FROM generate_series((a.fixed AT TIME ZONE 'Asia/Tehran')::date::timestamp,\n                           (COALESCE(a.answer, a.asof) AT TIME ZONE 'Asia/Tehran')::date::timestamp, INTERVAL '1 day') AS day\n      WHERE EXTRACT(DOW FROM day) <> 5\n        AND day::date <> ALL (string_to_array('${holidays}', ',')::date[])\n    ) END AS confirm_hours\n  FROM answered a\n),\ntickets AS (\n  SELECT s.*,\n    CASE WHEN response_hours > ${response_hours} THEN false WHEN COALESCE(given, fixed) IS NOT NULL THEN true END AS response_ok,\n    CASE WHEN fix_hours > ${fix_hours} THEN false WHEN fixed IS NOT NULL THEN true END AS fix_ok,\n    CASE WHEN fixed IS NULL THEN NULL WHEN confirm_hours > ${confirm_hours} THEN false\n         WHEN answer IS NOT NULL THEN true END AS confirm_ok,\n    CASE WHEN fixed IS NULL THEN NULL WHEN reopened THEN false\n         WHEN done IS NOT NULL THEN true END AS lasting_ok\n  FROM steps s\n)\nSELECT (date_trunc('week', (created AT TIME ZONE 'Asia/Tehran') + INTERVAL '2 days') - INTERVAL '2 days') AT TIME ZONE 'Asia/Tehran' AS \"time\",\n  100.0 * COUNT(*) FILTER (WHERE lasting_ok) / COUNT(lasting_ok) AS \"نتیجه\",\n  ${lasting_target}::float AS \"هدف\"\nFROM tickets WHERE lasting_ok IS NOT NULL GROUP BY 1 ORDER BY 1"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8,
+            "showPoints": "always",
+            "pointSize": 7,
+            "spanNulls": true
+          },
+          "unit": "percent",
+          "min": 0,
+          "noValue": "بدون داده",
+          "max": 100
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "نتیجه"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "هدف"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    8,
+                    6
+                  ]
+                }
+              },
+              {
+                "id": "custom.showPoints",
+                "value": "never"
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 30,
+      "type": "row",
+      "title": "🔎 جزئیات",
+      "gridPos": {
+        "x": 0,
+        "y": 32,
+        "w": 24,
+        "h": 1
+      },
+      "collapsed": false,
+      "panels": []
+    },
+    {
+      "id": 31,
+      "type": "table",
+      "title": "نتیجه به تفکیک کانال",
+      "gridPos": {
+        "x": 0,
+        "y": 33,
+        "w": 24,
+        "h": 5
+      },
+      "description": "هر چهار نتیجه کلیدی برای هر کانال.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${DS_POSTGRES}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${DS_POSTGRES}"
+          },
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "WITH asof AS (\n  SELECT GREATEST(last_full_sync, last_incremental_sync)::timestamptz AS ts FROM sync_status WHERE project_key = 'PARSCHAT'\n),\npicked AS (\n  SELECT t.key, t.summary, t.status, t.assignee, t.labels, t.root_cause, t.due_date,\n         t.created_at::timestamptz AS created, t.fix_time_given_at::timestamptz AS given,\n         (SELECT MIN(h.changed_at)::timestamptz FROM jira_status_history h\n           WHERE h.issue_key = t.key AND h.to_status IN ('Review', 'Done')) AS fixed,\n         EXISTS (SELECT 1 FROM jira_status_history h\n           WHERE h.issue_key = t.key AND h.from_status IN ('Review', 'Done')\n             AND h.to_status IN ('To Do', 'In Progress', 'Backlog')) AS reopened,\n         (SELECT MIN(h.changed_at)::timestamptz FROM jira_status_history h\n           WHERE h.issue_key = t.key AND h.to_status = 'Done') AS done\n  FROM jira_tasks_enhanced t\n  WHERE t.project = 'PARSCHAT'\n    AND t.last_synced > (SELECT last_full_sync - INTERVAL '1 hour' FROM sync_status WHERE project_key = 'PARSCHAT')\n    AND t.status <> 'Cancel'\n    AND $__timeFilter(t.created_at)\n    AND (('${scope}' = 'telegram' AND 'telegram-issue' = ANY(t.labels))\n      OR ('${scope}' = 'all' AND (t.task_type = 'Bug' OR 'telegram-issue' = ANY(t.labels))))\n    AND ('${channel}' = 'all' OR '${channel}' = ANY(t.labels))\n),\nanswered AS (\n  SELECT p.*, asof.ts AS asof,\n         (SELECT MIN(h.changed_at)::timestamptz FROM jira_status_history h\n           WHERE h.issue_key = p.key AND h.changed_at::timestamptz >= p.fixed\n             AND h.to_status IN ('Done', 'To Do', 'In Progress', 'Backlog')) AS answer\n  FROM picked p CROSS JOIN asof\n),\nsteps AS (\n  SELECT a.*,\n    (\n      SELECT COALESCE(SUM(GREATEST(0, EXTRACT(EPOCH FROM\n        LEAST(COALESCE(LEAST(a.given, a.fixed), a.asof) AT TIME ZONE 'Asia/Tehran', day + INTERVAL '18 hours')\n        - GREATEST(a.created AT TIME ZONE 'Asia/Tehran', day + INTERVAL '9 hours')))), 0) / 3600\n      FROM generate_series((a.created AT TIME ZONE 'Asia/Tehran')::date::timestamp,\n                           (COALESCE(LEAST(a.given, a.fixed), a.asof) AT TIME ZONE 'Asia/Tehran')::date::timestamp, INTERVAL '1 day') AS day\n      WHERE EXTRACT(DOW FROM day) <> 5\n        AND day::date <> ALL (string_to_array('${holidays}', ',')::date[])\n    ) AS response_hours,\n    (\n      SELECT COALESCE(SUM(GREATEST(0, EXTRACT(EPOCH FROM\n        LEAST(COALESCE(a.fixed, a.asof) AT TIME ZONE 'Asia/Tehran', day + INTERVAL '18 hours')\n        - GREATEST(a.created AT TIME ZONE 'Asia/Tehran', day + INTERVAL '9 hours')))), 0) / 3600\n      FROM generate_series((a.created AT TIME ZONE 'Asia/Tehran')::date::timestamp,\n                           (COALESCE(a.fixed, a.asof) AT TIME ZONE 'Asia/Tehran')::date::timestamp, INTERVAL '1 day') AS day\n      WHERE EXTRACT(DOW FROM day) <> 5\n        AND day::date <> ALL (string_to_array('${holidays}', ',')::date[])\n    ) AS fix_hours,\n    CASE WHEN a.fixed IS NOT NULL THEN (\n      SELECT COALESCE(SUM(GREATEST(0, EXTRACT(EPOCH FROM\n        LEAST(COALESCE(a.answer, a.asof) AT TIME ZONE 'Asia/Tehran', day + INTERVAL '18 hours')\n        - GREATEST(a.fixed AT TIME ZONE 'Asia/Tehran', day + INTERVAL '9 hours')))), 0) / 3600\n      FROM generate_series((a.fixed AT TIME ZONE 'Asia/Tehran')::date::timestamp,\n                           (COALESCE(a.answer, a.asof) AT TIME ZONE 'Asia/Tehran')::date::timestamp, INTERVAL '1 day') AS day\n      WHERE EXTRACT(DOW FROM day) <> 5\n        AND day::date <> ALL (string_to_array('${holidays}', ',')::date[])\n    ) END AS confirm_hours\n  FROM answered a\n),\ntickets AS (\n  SELECT s.*,\n    CASE WHEN response_hours > ${response_hours} THEN false WHEN COALESCE(given, fixed) IS NOT NULL THEN true END AS response_ok,\n    CASE WHEN fix_hours > ${fix_hours} THEN false WHEN fixed IS NOT NULL THEN true END AS fix_ok,\n    CASE WHEN fixed IS NULL THEN NULL WHEN confirm_hours > ${confirm_hours} THEN false\n         WHEN answer IS NOT NULL THEN true END AS confirm_ok,\n    CASE WHEN fixed IS NULL THEN NULL WHEN reopened THEN false\n         WHEN done IS NOT NULL THEN true END AS lasting_ok\n  FROM steps s\n)\nSELECT COALESCE((SELECT l FROM unnest(labels) l WHERE l IN ('support.parschat', 'social.parschat') LIMIT 1), 'بدون کانال') AS \"کانال\", COUNT(*) AS \"تعداد تیکت\",\n  ROUND(100.0 * COUNT(*) FILTER (WHERE response_ok) / NULLIF(COUNT(response_ok), 0)) AS \"اعلام به‌موقع زمان رفع (درصد)\",\n  ROUND(100.0 * COUNT(*) FILTER (WHERE fix_ok) / NULLIF(COUNT(fix_ok), 0)) AS \"رفع به‌موقع (درصد)\",\n  ROUND(100.0 * COUNT(*) FILTER (WHERE confirm_ok) / NULLIF(COUNT(confirm_ok), 0)) AS \"پاسخ به‌موقع ثبت‌کننده (درصد)\",\n  ROUND(100.0 * COUNT(*) FILTER (WHERE lasting_ok) / NULLIF(COUNT(lasting_ok), 0)) AS \"بدون باز شدن دوباره (درصد)\"\nFROM tickets GROUP BY 1 ORDER BY 2 DESC"
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "filterable": true,
+            "align": "auto"
+          },
+          "noValue": "-"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 32,
+      "type": "table",
+      "title": "تیکت‌هایی که معیار را رعایت نکردند",
+      "gridPos": {
+        "x": 0,
+        "y": 38,
+        "w": 24,
+        "h": 11
+      },
+      "description": "برای هر تیکت، معیاری که رعایت نشده است. روی شماره تیکت کلیک کنید تا در جیرا باز شود.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${DS_POSTGRES}"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${DS_POSTGRES}"
+          },
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "WITH asof AS (\n  SELECT GREATEST(last_full_sync, last_incremental_sync)::timestamptz AS ts FROM sync_status WHERE project_key = 'PARSCHAT'\n),\npicked AS (\n  SELECT t.key, t.summary, t.status, t.assignee, t.labels, t.root_cause, t.due_date,\n         t.created_at::timestamptz AS created, t.fix_time_given_at::timestamptz AS given,\n         (SELECT MIN(h.changed_at)::timestamptz FROM jira_status_history h\n           WHERE h.issue_key = t.key AND h.to_status IN ('Review', 'Done')) AS fixed,\n         EXISTS (SELECT 1 FROM jira_status_history h\n           WHERE h.issue_key = t.key AND h.from_status IN ('Review', 'Done')\n             AND h.to_status IN ('To Do', 'In Progress', 'Backlog')) AS reopened,\n         (SELECT MIN(h.changed_at)::timestamptz FROM jira_status_history h\n           WHERE h.issue_key = t.key AND h.to_status = 'Done') AS done\n  FROM jira_tasks_enhanced t\n  WHERE t.project = 'PARSCHAT'\n    AND t.last_synced > (SELECT last_full_sync - INTERVAL '1 hour' FROM sync_status WHERE project_key = 'PARSCHAT')\n    AND t.status <> 'Cancel'\n    AND $__timeFilter(t.created_at)\n    AND (('${scope}' = 'telegram' AND 'telegram-issue' = ANY(t.labels))\n      OR ('${scope}' = 'all' AND (t.task_type = 'Bug' OR 'telegram-issue' = ANY(t.labels))))\n    AND ('${channel}' = 'all' OR '${channel}' = ANY(t.labels))\n),\nanswered AS (\n  SELECT p.*, asof.ts AS asof,\n         (SELECT MIN(h.changed_at)::timestamptz FROM jira_status_history h\n           WHERE h.issue_key = p.key AND h.changed_at::timestamptz >= p.fixed\n             AND h.to_status IN ('Done', 'To Do', 'In Progress', 'Backlog')) AS answer\n  FROM picked p CROSS JOIN asof\n),\nsteps AS (\n  SELECT a.*,\n    (\n      SELECT COALESCE(SUM(GREATEST(0, EXTRACT(EPOCH FROM\n        LEAST(COALESCE(LEAST(a.given, a.fixed), a.asof) AT TIME ZONE 'Asia/Tehran', day + INTERVAL '18 hours')\n        - GREATEST(a.created AT TIME ZONE 'Asia/Tehran', day + INTERVAL '9 hours')))), 0) / 3600\n      FROM generate_series((a.created AT TIME ZONE 'Asia/Tehran')::date::timestamp,\n                           (COALESCE(LEAST(a.given, a.fixed), a.asof) AT TIME ZONE 'Asia/Tehran')::date::timestamp, INTERVAL '1 day') AS day\n      WHERE EXTRACT(DOW FROM day) <> 5\n        AND day::date <> ALL (string_to_array('${holidays}', ',')::date[])\n    ) AS response_hours,\n    (\n      SELECT COALESCE(SUM(GREATEST(0, EXTRACT(EPOCH FROM\n        LEAST(COALESCE(a.fixed, a.asof) AT TIME ZONE 'Asia/Tehran', day + INTERVAL '18 hours')\n        - GREATEST(a.created AT TIME ZONE 'Asia/Tehran', day + INTERVAL '9 hours')))), 0) / 3600\n      FROM generate_series((a.created AT TIME ZONE 'Asia/Tehran')::date::timestamp,\n                           (COALESCE(a.fixed, a.asof) AT TIME ZONE 'Asia/Tehran')::date::timestamp, INTERVAL '1 day') AS day\n      WHERE EXTRACT(DOW FROM day) <> 5\n        AND day::date <> ALL (string_to_array('${holidays}', ',')::date[])\n    ) AS fix_hours,\n    CASE WHEN a.fixed IS NOT NULL THEN (\n      SELECT COALESCE(SUM(GREATEST(0, EXTRACT(EPOCH FROM\n        LEAST(COALESCE(a.answer, a.asof) AT TIME ZONE 'Asia/Tehran', day + INTERVAL '18 hours')\n        - GREATEST(a.fixed AT TIME ZONE 'Asia/Tehran', day + INTERVAL '9 hours')))), 0) / 3600\n      FROM generate_series((a.fixed AT TIME ZONE 'Asia/Tehran')::date::timestamp,\n                           (COALESCE(a.answer, a.asof) AT TIME ZONE 'Asia/Tehran')::date::timestamp, INTERVAL '1 day') AS day\n      WHERE EXTRACT(DOW FROM day) <> 5\n        AND day::date <> ALL (string_to_array('${holidays}', ',')::date[])\n    ) END AS confirm_hours\n  FROM answered a\n),\ntickets AS (\n  SELECT s.*,\n    CASE WHEN response_hours > ${response_hours} THEN false WHEN COALESCE(given, fixed) IS NOT NULL THEN true END AS response_ok,\n    CASE WHEN fix_hours > ${fix_hours} THEN false WHEN fixed IS NOT NULL THEN true END AS fix_ok,\n    CASE WHEN fixed IS NULL THEN NULL WHEN confirm_hours > ${confirm_hours} THEN false\n         WHEN answer IS NOT NULL THEN true END AS confirm_ok,\n    CASE WHEN fixed IS NULL THEN NULL WHEN reopened THEN false\n         WHEN done IS NOT NULL THEN true END AS lasting_ok\n  FROM steps s\n)\nSELECT key AS \"تیکت\", summary AS \"عنوان\", assignee AS \"مسئول\", status AS \"وضعیت\",\n  to_char(created AT TIME ZONE 'Asia/Tehran', 'YYYY-MM-DD HH24:MI') AS \"زمان ثبت\", ROUND(fix_hours::numeric, 1) AS \"ساعت کاری تا رفع\", ROUND(confirm_hours::numeric, 1) AS \"ساعت کاری تا پاسخ\",\n  concat_ws('، ', CASE WHEN response_ok = false THEN CASE WHEN given IS NULL THEN 'زمان رفع اعلام نشده' ELSE 'زمان رفع دیر اعلام شده' END END,\n    CASE WHEN fix_ok = false THEN CASE WHEN fixed IS NULL THEN 'هنوز رفع نشده' ELSE 'دیر رفع شده' END END,\n    CASE WHEN confirm_ok = false THEN 'پاسخ دیر ثبت‌کننده' END, CASE WHEN lasting_ok = false THEN 'باز شدن دوباره' END) AS \"علت\"\nFROM tickets WHERE response_ok = false OR fix_ok = false OR confirm_ok = false OR lasting_ok = false ORDER BY created DESC"
+        }
+      ],
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "filterable": true,
+            "align": "auto"
+          },
+          "noValue": "-"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "تیکت"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "باز کردن در جیرا",
+                    "url": "https://jira.parstechai.com/browse/${__value.raw}",
+                    "targetBlank": true
+                  }
+                ]
+              },
+              {
+                "id": "custom.width",
+                "value": 150
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "عنوان"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 290
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "وضعیت"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 100
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "علت"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 330
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

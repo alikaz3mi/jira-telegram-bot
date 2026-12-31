@@ -7,11 +7,15 @@ Similar pattern to run_scheduled_reports.py.
 import asyncio
 import signal
 from datetime import datetime
+from datetime import timedelta
+from zoneinfo import ZoneInfo
 
 from jira_telegram_bot import LOGGER
 from jira_telegram_bot.app_container import get_container
 from jira_telegram_bot.settings.jira_sync_settings import JiraSyncSettings
 from jira_telegram_bot.use_cases.sync_jira_issue_use_case import SyncJiraIssueUseCase
+
+TEHRAN = ZoneInfo("Asia/Tehran")
 
 
 class ScheduledSyncRunner:
@@ -57,6 +61,16 @@ class ScheduledSyncRunner:
             self._running = False
             LOGGER.info("Scheduled sync service stopped")
 
+    async def _reads_everything(self, project_key: str) -> bool:
+        """Return whether this round reads a whole project, which happens once a night."""
+        if self._sync_settings.sync_full_sync:
+            return True
+        now = datetime.now(TEHRAN)
+        boundary = now.replace(hour=self._sync_settings.sync_full_hour, minute=0, second=0, microsecond=0)
+        if boundary > now:
+            boundary -= timedelta(days=1)
+        return await self._sync_use_case.full_sync_due(project_key, boundary.astimezone().replace(tzinfo=None))
+
     async def _sync_loop(self) -> None:
         """Main sync loop."""
         while self._running:
@@ -73,7 +87,7 @@ class ScheduledSyncRunner:
 
                     result = await self._sync_use_case.bulk_sync_issues(
                         project_key=project_key,
-                        full_sync=self._sync_settings.sync_full_sync
+                        full_sync=await self._reads_everything(project_key),
                     )
 
                     total_synced += result.get('synced', 0)

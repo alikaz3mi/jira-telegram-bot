@@ -57,7 +57,7 @@ SYNC_PROJECT_KEYS=PROJECT1,PROJECT2,PROJECT3,PROJ4,MYPROJECT
 SYNC_INTERVAL_MINUTES=10
 
 # Whether to perform full sync or incremental
-SYNC_FULL_SYNC=true
+SYNC_FULL_SYNC=false
 ```
 
 ## How Duplicate Prevention Works

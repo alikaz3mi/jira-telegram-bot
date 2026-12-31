@@ -1,6 +1,7 @@
 """Jira data service implementation."""
 from __future__ import annotations
 
+import math
 from datetime import datetime
 from typing import List
 
@@ -14,18 +15,21 @@ from jira_telegram_bot.entities.jira_report import WorklogEntry
 from jira_telegram_bot.entities.status_change import StatusChange
 from jira_telegram_bot.use_cases.interfaces.jira_data_service_interface import JiraDataServiceInterface
 from jira_telegram_bot.use_cases.interfaces.task_manager_repository_interface import TaskManagerRepositoryInterface
+from jira_telegram_bot.utils.fix_time_given import fix_time_given_at
 
 
 class JiraDataService(JiraDataServiceInterface):
     """Service for fetching comprehensive data from Jira."""
 
-    def __init__(self, task_manager_repository: TaskManagerRepositoryInterface) -> None:
+    def __init__(self, task_manager_repository: TaskManagerRepositoryInterface, ticket_bot: str = "") -> None:
         """Initialize the service with Jira repository.
         
         Args:
             task_manager_repository: Injected Jira repository interface.
+            ticket_bot: Jira username of the ticket bot.
         """
         self._jira_repository = task_manager_repository
+        self._ticket_bot = ticket_bot
 
     async def fetch_project_issues(self, project_key: str) -> List[JiraIssueDetail]:
         """Fetch all issues for a project with comprehensive details.
@@ -104,7 +108,8 @@ class JiraDataService(JiraDataServiceInterface):
     ) -> List[JiraIssueDetail]:
         """Fetch only issues updated since a specific timestamp.
         
-        This is more efficient than fetching all issues for incremental sync.
+        Jira reads a date in the timezone of the account, so the age is sent instead.
+        Newest first, so that an issue changed while paging is not skipped.
         
         Args:
             project_key: The Jira project key.
@@ -119,8 +124,8 @@ class JiraDataService(JiraDataServiceInterface):
         )
         
         # Build JQL for updated issues
-        since_str = since.strftime('%Y-%m-%d %H:%M')
-        jql = f"project = {project_key} AND updated >= '{since_str}' ORDER BY updated DESC"
+        minutes = math.ceil((datetime.now(since.tzinfo) - since).total_seconds() / 60)
+        jql = f'project = {project_key} AND updated >= "-{minutes}m" ORDER BY updated DESC'
         
         start_at = 0
         max_results = 25
@@ -192,6 +197,10 @@ class JiraDataService(JiraDataServiceInterface):
         linked_issues = self._extract_linked_issues(issue)
         status_changes = self._extract_status_changes(issue)
         
+        given_at = None
+        if getattr(issue, "changelog", None):
+            given_at = self._parse_datetime(fix_time_given_at(issue, self._ticket_bot))
+
         # Calculate reviewed_at from status changes (last time moved to Review)
         reviewed_at = None
         for change in reversed(status_changes):  # Start from most recent
@@ -224,6 +233,7 @@ class JiraDataService(JiraDataServiceInterface):
                     )
                     if epic_issues:
                         epic_name = epic_issues[0].fields.summary
+                        epics[epic_link_key] = epic_name
                         LOGGER.debug(f"Fetched epic name for {epic_link_key}: {epic_name}")
                 except Exception as e:
                     LOGGER.warning(f"Failed to fetch epic {epic_link_key}: {e}")
@@ -267,6 +277,7 @@ class JiraDataService(JiraDataServiceInterface):
                 getattr(issue.fields, "customfield_10110", None)
             ),
             due_date=self._parse_datetime(issue.fields.duedate),
+            fix_time_given_at=given_at,
             actual_start_date=actual_start_date,
             actual_end_date=actual_end_date,
             project=issue.fields.project.key,

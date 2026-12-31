@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from abc import ABC
 from abc import abstractmethod
+from datetime import datetime
 from typing import Dict
 from typing import List
 from typing import Optional
@@ -11,6 +12,7 @@ from typing import Sequence
 
 from jira_telegram_bot.entities.ticketing import IssueDraft
 from jira_telegram_bot.entities.ticketing import IssueSnapshot
+from jira_telegram_bot.entities.ticketing import TicketHistory
 
 
 class TrackerUnavailable(Exception):
@@ -48,6 +50,10 @@ class IssueTrackerInterface(ABC):
     @abstractmethod
     async def updated_within(self, project_keys: Sequence[str], label: str, minutes: int) -> List[IssueSnapshot]:
         """Return labelled issues changed in the last minutes."""
+
+    @abstractmethod
+    async def histories(self, project_keys: Sequence[str], label: str, since: datetime) -> List[TicketHistory]:
+        """Return labelled issues created since a moment, with their history, oldest first."""
 
     @abstractmethod
     async def revise(self, issue_key: str, before: IssueDraft, after: IssueDraft) -> Optional[IssueSnapshot]:

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from datetime import datetime
+from datetime import timedelta
 from datetime import timezone
 from io import BytesIO
 from typing import Any
@@ -19,19 +20,23 @@ from jira import JIRAError
 from requests import RequestException
 
 from jira_telegram_bot import LOGGER
+from jira_telegram_bot.entities.status_change import StatusChange
 from jira_telegram_bot.entities.ticketing import IssueComment
 from jira_telegram_bot.entities.ticketing import IssueDraft
 from jira_telegram_bot.entities.ticketing import IssueSnapshot
+from jira_telegram_bot.entities.ticketing import TicketHistory
 from jira_telegram_bot.use_cases.interfaces.ticketing import IssueRejected
 from jira_telegram_bot.use_cases.interfaces.ticketing import IssueTrackerInterface
 from jira_telegram_bot.use_cases.interfaces.ticketing import TrackerUnavailable
 from jira_telegram_bot.use_cases.interfaces.ticketing import TransitionUnavailable
+from jira_telegram_bot.utils.fix_time_given import fix_time_given_at
 
 ROOT_CAUSE = "customfield_10601"
 TARGET_END = "customfield_10110"
 FIELDS = f"summary,status,issuetype,assignee,duedate,comment,description,{ROOT_CAUSE}"
 DONE_CATEGORY = "done"
 REJECTIONS = (400, 403, 404)
+JIRA_TIME = "%Y-%m-%dT%H:%M:%S.%f%z"
 
 
 class JiraIssueTracker(IssueTrackerInterface):
@@ -104,6 +109,26 @@ class JiraIssueTracker(IssueTrackerInterface):
         jql = f'project in ({projects}) AND labels = "{label}" AND updated >= "-{minutes}m"'
         issues = await self._run(self._jira.search_issues, jql, maxResults=False, fields=FIELDS)
         return [self._snapshot(issue) for issue in issues]
+
+    async def histories(self, project_keys: Sequence[str], label: str, since: datetime) -> List[TicketHistory]:
+        """Return status histories; see the port.
+
+        JQL reads a date in the timezone of the Jira account, so a day more is
+        asked for and the rest is dropped here.
+        """
+        projects = ", ".join(f'"{key}"' for key in project_keys)
+        first_day = (since - timedelta(days=1)).date().isoformat()
+        jql = f'project in ({projects}) AND labels = "{label}" AND created >= "{first_day}" ORDER BY created'
+        issues = await self._run(
+            self._jira.search_issues,
+            jql,
+            maxResults=False,
+            fields="summary,status,created,assignee",
+            expand="changelog",
+        )
+        ticket_bot = await self._run(self._jira.current_user, "name")
+        found = [self._history(issue, ticket_bot) for issue in issues]
+        return [ticket for ticket in found if ticket.created_at >= since]
 
     async def revise(self, issue_key: str, before: IssueDraft, after: IssueDraft) -> Optional[IssueSnapshot]:
         """Rewrite an issue; see the port. A summary or label changed by hand stays."""
@@ -214,6 +239,32 @@ class JiraIssueTracker(IssueTrackerInterface):
         return getattr(error.response, "text", "") or error.text or str(error.status_code)
 
     @staticmethod
+    def _history(issue: Issue, ticket_bot: str) -> TicketHistory:
+        """Convert the changelog of an issue."""
+        moves = [
+            StatusChange(
+                issue_key=issue.key,
+                from_status=item.fromString,
+                to_status=item.toString,
+                changed_at=datetime.strptime(entry.created, JIRA_TIME),
+                changed_by=getattr(getattr(entry, "author", None), "name", None),
+                project=issue.key.rsplit("-", 1)[0],
+            )
+            for entry in issue.changelog.histories
+            for item in entry.items
+            if item.field == "status"
+        ]
+        given_at = fix_time_given_at(issue, ticket_bot)
+        return TicketHistory(
+            key=issue.key,
+            summary=issue.fields.summary,
+            status=issue.fields.status.name,
+            created_at=datetime.strptime(issue.fields.created, JIRA_TIME),
+            moves=sorted(moves, key=lambda move: move.changed_at),
+            fix_time_given_at=datetime.strptime(given_at, JIRA_TIME) if given_at else None,
+        )
+
+    @staticmethod
     def _snapshot(issue: Issue) -> IssueSnapshot:
         """Convert a Jira issue."""
         fields = issue.fields
@@ -235,7 +286,7 @@ class JiraIssueTracker(IssueTrackerInterface):
                         author=getattr(getattr(comment, "author", None), "name", "") or "unknown",
                         author_name=getattr(getattr(comment, "author", None), "displayName", "") or "Jira",
                         body=comment.body or "",
-                        created_at=datetime.strptime(comment.created, "%Y-%m-%dT%H:%M:%S.%f%z"),
+                        created_at=datetime.strptime(comment.created, JIRA_TIME),
                     )
                     for comment in comments
                 ),

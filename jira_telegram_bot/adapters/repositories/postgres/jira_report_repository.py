@@ -51,6 +51,7 @@ class JiraTaskModel(Base):
     target_start = Column(DateTime, nullable=True)
     target_end = Column(DateTime, nullable=True)
     due_date = Column(DateTime, nullable=True)
+    fix_time_given_at = Column(DateTime, nullable=True)
     actual_start_date = Column(DateTime, nullable=True)
     actual_end_date = Column(DateTime, nullable=True)
     project = Column(String, nullable=True)
@@ -279,6 +280,7 @@ class JiraReportRepository(JiraReportRepositoryInterface):
             target_start=issue.target_start,
             target_end=issue.target_end,
             due_date=issue.due_date,
+            fix_time_given_at=issue.fix_time_given_at,
             actual_start_date=issue.actual_start_date,
             actual_end_date=issue.actual_end_date,
             project=issue.project,
@@ -340,6 +342,7 @@ class JiraReportRepository(JiraReportRepositoryInterface):
             target_start=model.target_start,
             target_end=model.target_end,
             due_date=model.due_date,
+            fix_time_given_at=model.fix_time_given_at,
             actual_start_date=model.actual_start_date,
             actual_end_date=model.actual_end_date,
             project=model.project,

@@ -521,6 +521,8 @@ ORDER BY completion_percentage ASC;
 
 ## Telegram Tickets
 
+Ready-made dashboards: [docs/grafana](grafana/README.md).
+
 Tickets carry the label `telegram-issue` plus one label per channel. They need
 no table of their own: `jira_sync_service` already stores labels, root cause and
 status history, as long as `SYNC_PROJECT_KEYS` contains `PARSCHAT`.

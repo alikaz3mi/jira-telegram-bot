@@ -1,0 +1,42 @@
+# Key results of the support tickets and their weekly report.
+# The definitions are used in three places: this report, docs/grafana/support-okrs.json
+# and the support document. Change a target here and in the dashboard; a test compares them.
+#
+# Every key result is the share of tickets that met the standard. A ticket counts once its
+# outcome is known: it was met, or the time ran out. Cancelled tickets do not count.
+# Hours are working hours.
+
+approved: false            # false adds a line that the targets are a proposal
+report_chat_id: null       # Telegram group of the report; null switches it off
+report_cron: "0 9 * * sat" # name the weekday: APScheduler counts 0 as Monday
+period_start: 2026-12-22   # 1 Dey 1405
+period_end: 2027-03-20     # 29 Esfand 1405
+
+workday:
+  start_hour: 9
+  end_hour: 18
+  holidays: []             # official holidays besides Fridays, YYYY-MM-DD
+
+objective: مشکل مشتری سریع، درست و بدون پیگیری دوباره حل شود
+
+key_results:
+  - metric: response
+    # The assignee says by when it will be fixed. Any other answer does not count.
+    title: اعلام زمان رفع از سوی مسئول ظرف 2 ساعت کاری
+    within_hours: 2
+    target_percent: 80
+    owner: مرصاد اصالتی
+  - metric: fix
+    title: اعلام رفع مشکل ظرف 18 ساعت کاری (2 روز)
+    within_hours: 18
+    target_percent: 80
+    owner: مرصاد اصالتی
+  - metric: confirm
+    title: پاسخ ثبت‌کننده به رفع مشکل ظرف 9 ساعت کاری (1 روز)
+    within_hours: 9
+    target_percent: 90
+    owner: علیرضا نسیم
+  - metric: lasting
+    title: رفع مشکل بدون باز شدن دوباره
+    target_percent: 90
+    owner: مرصاد اصالتی

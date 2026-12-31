@@ -134,6 +134,25 @@ In private, `/open` lists the tickets that wait for the person who asks, and
 3. Post once. The log prints the id of an unconfigured channel.
 4. Add it to the file. Channels sharing a project each need their own label.
 
+## Weekly key result report
+
+Saturdays at 09:00 the bot can send the key results of the tickets to a group. They are defined in
+`config/support_okrs.yaml`: the time for the fix given by the assignee, fix, answer of the poster, and fixes that lasted. Each is the share
+of tickets that met the standard, for the period and for the last seven days. The report reads the history
+of status and due date from Jira, so it does not need the Postgres sync. Only a time for the fix counts as the first
+response (within 2 working hours), not any other message; see [the dashboards](../../grafana/README.md).
+
+It is off while `report_chat_id` is null. To switch it on, add the ticket bot to the group, write the group's id there
+and restart. `report_chat_id` can be any group; it needs no channel. While `approved` is false the
+report says that its targets are a proposal. A report that fails is repeated every 15 minutes, up to eight times,
+and one missed while the bot was off is sent when it starts within two days.
+
+```bash
+docker compose run --rm ticketing-bot python3 -m jira_telegram_bot.frameworks.ticketing report   # prints, sends nothing
+```
+
+The same key results as dashboards: [docs/grafana](../../grafana/README.md).
+
 ## Running
 
 ```bash

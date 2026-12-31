@@ -24,6 +24,7 @@ from telegram.ext import filters
 from jira_telegram_bot import LOGGER
 from jira_telegram_bot.entities.constants import persian_messages as fa
 from jira_telegram_bot.frameworks.scheduler.ap_scheduler_service import APSchedulerService
+from jira_telegram_bot.frameworks.ticketing.report_schedule import ReportSchedule
 from jira_telegram_bot.frameworks.ticketing.review_schedule import ReviewSchedule
 from jira_telegram_bot.frameworks.ticketing.telegram_updates import channel_post_of
 from jira_telegram_bot.frameworks.ticketing.telegram_updates import channel_reply_of
@@ -74,6 +75,7 @@ class TicketingBot:
         estimate: EstimateUseCase,
         private_chat: PrivateChatUseCase,
         resolution: HearResolutionUseCase,
+        report: ReportSchedule,
     ) -> None:
         """Register the handlers.
 
@@ -91,6 +93,7 @@ class TicketingBot:
             estimate: Promised times.
             private_chat: Answers private messages.
             resolution: Follows reactions.
+            report: The weekly key result report.
         """
         self.application = application
         self._scheduler = scheduler
@@ -105,6 +108,7 @@ class TicketingBot:
         self._estimate = estimate
         self._private_chat = private_chat
         self._resolution = resolution
+        self._report = report
         self._albums: Dict[str, List[Message]] = defaultdict(list)
         self._sync_running = asyncio.Lock()
         self._menu_published = False
@@ -130,7 +134,7 @@ class TicketingBot:
         self.application.run_polling(allowed_updates=ALLOWED_UPDATES, drop_pending_updates=False)
 
     async def start_jobs(self, application: Application) -> None:
-        """Schedule the Jira sync and one reminder run per channel.
+        """Schedule the Jira sync, one reminder run per channel and the weekly report.
 
         Args:
             application: The initialised application.
@@ -141,6 +145,7 @@ class TicketingBot:
         await self._publish_menu()
         await self._scheduler.schedule_recurring_job(self.sync_job, SYNC_MINUTES, "ticketing-sync")
         await self._reviews.start()
+        await self._report.start()
         await self._scheduler.start_scheduler()
 
     async def _publish_menu(self) -> None:

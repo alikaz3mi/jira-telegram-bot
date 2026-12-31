@@ -14,6 +14,7 @@ from telegram.request import HTTPXRequest
 
 from jira_telegram_bot import LOGGER
 from jira_telegram_bot.adapters.ticketing.channel_file import load_routing
+from jira_telegram_bot.adapters.ticketing.channel_file import load_support_okrs
 from jira_telegram_bot.adapters.ticketing.decisions.fallback_decision_model import FallbackDecisionModel
 from jira_telegram_bot.adapters.ticketing.decisions.http_route import HttpDecisionRoute
 from jira_telegram_bot.adapters.ticketing.decisions.jev_route import JevRoute
@@ -23,6 +24,7 @@ from jira_telegram_bot.adapters.ticketing.sqlite_ticket_repository import Sqlite
 from jira_telegram_bot.adapters.ticketing.telegram_messenger import TelegramMessenger
 from jira_telegram_bot.adapters.ticketing.user_config_directory import UserConfigDirectory
 from jira_telegram_bot.adapters.user_config import UserConfig
+from jira_telegram_bot.entities.ticketing import SupportOkrs
 from jira_telegram_bot.entities.ticketing import TicketRouting
 from jira_telegram_bot.frameworks.scheduler.ap_scheduler_service import APSchedulerService
 from jira_telegram_bot.settings.jira_settings import JiraConnectionSettings
@@ -144,6 +146,7 @@ def build_container() -> Container:
     container[JiraConnectionSettings] = Singleton(lambda: JiraConnectionSettings())
     container[TelegramConnectionSettings] = Singleton(lambda: check_tokens(TelegramConnectionSettings()))
     container[TicketRouting] = Singleton(lambda c: load_routing(c[TicketingSettings].channels_file))
+    container[SupportOkrs] = Singleton(lambda c: load_support_okrs(c[TicketingSettings].support_okrs_file))
     container[Application] = Singleton(
         lambda c: build_application(c[TelegramConnectionSettings].HOOK_TOKEN),
     )

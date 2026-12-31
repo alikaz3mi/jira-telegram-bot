@@ -21,6 +21,10 @@ class TicketingSettings(BaseSettings):
         default=DEFAULT_PATH / "config" / "ticketing_channels.yaml",
         description="Channels and the projects they feed",
     )
+    support_okrs_file: Path = Field(
+        default=DEFAULT_PATH / "config" / "support_okrs.yaml",
+        description="Key results of the tickets and their weekly report",
+    )
     database_file: Path = Field(
         default=DEFAULT_PATH / "data" / "ticketing" / "tickets.sqlite3",
         description="Ticket store",

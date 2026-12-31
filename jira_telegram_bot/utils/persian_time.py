@@ -83,6 +83,19 @@ def write_time(moment: datetime) -> str:
     return f"{WEEKDAY_NAMES[moment.weekday()]} {day.day} {MONTHS[day.month - 1]} ساعت {moment:%H:%M}"
 
 
+def write_day(moment: datetime) -> str:
+    """Write a day for people.
+
+    Args:
+        moment: The moment, in the reader's timezone.
+
+    Returns:
+        Jalali day and month.
+    """
+    day = jdatetime.date.fromgregorian(date=moment.date())
+    return f"{day.day} {MONTHS[day.month - 1]}"
+
+
 def _number(word: str) -> float:
     """Read a digit string or a number word."""
     return float(word) if word.isdigit() else _WORDS[word]

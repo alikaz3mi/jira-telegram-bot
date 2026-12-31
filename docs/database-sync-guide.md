@@ -34,8 +34,8 @@ SYNC_PROJECT_KEYS=["PROJECT1","PROJECT2","PROJECT3"]
 # Interval between sync operations (in minutes)
 SYNC_INTERVAL_MINUTES=10
 
-# Whether to perform full sync (true) or incremental sync (false)
-SYNC_FULL_SYNC=true
+# true: read everything in every round; false: only what changed, and everything once a night
+SYNC_FULL_SYNC=false
 ```
 
 ### What Gets Synced

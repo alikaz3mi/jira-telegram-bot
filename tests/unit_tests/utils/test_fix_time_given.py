@@ -1,0 +1,56 @@
+"""Whose due date counts as the time the assignee gave."""
+
+from __future__ import annotations
+
+import unittest
+from types import SimpleNamespace
+
+from jira_telegram_bot.utils.fix_time_given import fix_time_given_at
+
+
+def change(hour: int, author: str, *items) -> SimpleNamespace:
+    """A changelog entry; the user key is the name in capitals."""
+    return SimpleNamespace(
+        created=f"2027-01-02T{hour:02}:00:00.000+0330",
+        author=SimpleNamespace(name=author, key=author.upper(), displayName="same name"),
+        items=[SimpleNamespace(field=field, **{"from": old, "to": new}) for field, old, new in items],
+    )
+
+
+def issue(assignee, *entries) -> SimpleNamespace:
+    """An issue with the entries in the order Jira returned them."""
+    person = SimpleNamespace(key=assignee) if assignee else None
+    return SimpleNamespace(
+        fields=SimpleNamespace(assignee=person),
+        changelog=SimpleNamespace(histories=list(entries)),
+    )
+
+
+class FixTimeGivenTest(unittest.TestCase):
+    def given(self, *args):
+        moment = fix_time_given_at(issue(*args), "bot")
+        return moment and int(moment[11:13])
+
+    def test_first_time_of_the_bot_or_the_assignee(self):
+        due = ("duedate", None, "2027-01-03")
+        self.assertEqual(self.given("DEV", change(12, "bot", due), change(10, "bot", due)), 10)
+        self.assertEqual(self.given("DEV", change(10, "dev", due)), 10)
+
+    def test_others_and_other_changes_do_not_count(self):
+        due = ("duedate", None, "2027-01-03")
+        self.assertIsNone(self.given("DEV", change(10, "manager", due)))
+        self.assertIsNone(self.given(None, change(10, "manager", due)))
+        self.assertIsNone(self.given("DEV", change(10, "dev", ("status", "1", "2"))))
+        self.assertIsNone(self.given("DEV", change(10, "dev", ("duedate", "2027-01-03", None))))
+
+    def test_assignee_of_that_moment_counts(self):
+        due = ("duedate", None, "2027-01-03")
+        handover = change(11, "manager", ("assignee", "FIRST", "SECOND"))
+        self.assertEqual(self.given("SECOND", change(10, "first", due), handover), 10)
+        self.assertIsNone(self.given("SECOND", change(10, "second", due), handover))
+        self.assertIsNone(self.given("SECOND", change(12, "first", due), handover))
+        self.assertEqual(self.given("DEV", change(10, "dev", ("assignee", None, "DEV"), due)), 10)
+
+
+if __name__ == "__main__":
+    unittest.main()

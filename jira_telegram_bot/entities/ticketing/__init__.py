@@ -13,6 +13,11 @@ from jira_telegram_bot.entities.ticketing.message import PostCopy
 from jira_telegram_bot.entities.ticketing.message import RecordedMessage
 from jira_telegram_bot.entities.ticketing.message import ThreadMessage
 from jira_telegram_bot.entities.ticketing.person import Person
+from jira_telegram_bot.entities.ticketing.support_okr import SupportKeyResult
+from jira_telegram_bot.entities.ticketing.support_okr import SupportMetric
+from jira_telegram_bot.entities.ticketing.support_okr import SupportOkrs
+from jira_telegram_bot.entities.ticketing.support_okr import TicketHistory
+from jira_telegram_bot.entities.ticketing.support_okr import Workday
 from jira_telegram_bot.entities.ticketing.ticket import IssueComment
 from jira_telegram_bot.entities.ticketing.ticket import IssueDraft
 from jira_telegram_bot.entities.ticketing.ticket import IssueSnapshot
@@ -33,9 +38,14 @@ __all__ = [
     "PostCopy",
     "QuestionKind",
     "RecordedMessage",
+    "SupportKeyResult",
+    "SupportMetric",
+    "SupportOkrs",
     "ThreadMessage",
     "Ticket",
     "TicketChannel",
+    "TicketHistory",
     "TicketRouting",
     "TicketStage",
+    "Workday",
 ]
