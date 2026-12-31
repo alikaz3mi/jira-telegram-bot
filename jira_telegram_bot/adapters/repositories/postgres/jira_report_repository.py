@@ -138,8 +138,8 @@ class JiraReportRepository(JiraReportRepositoryInterface):
                         session.execute(
                             text("""
                                 INSERT INTO jira_status_history 
-                                (issue_key, from_status, to_status, changed_at, changed_by, project)
-                                VALUES (:issue_key, :from_status, :to_status, :changed_at, :changed_by, :project)
+                                (issue_key, from_status, to_status, changed_at, changed_by, actor, project)
+                                VALUES (:issue_key, :from_status, :to_status, :changed_at, :changed_by, :actor, :project)
                             """),
                             {
                                 "issue_key": issue.key,
@@ -147,6 +147,7 @@ class JiraReportRepository(JiraReportRepositoryInterface):
                                 "to_status": change.to_status,
                                 "changed_at": change.changed_at,
                                 "changed_by": change.changed_by,
+                                "actor": change.actor,
                                 "project": change.project,
                             },
                         )

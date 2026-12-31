@@ -26,8 +26,13 @@
   date, and the sync stores the moment in `fix_time_given_at` (migration 013). Other messages do not count, nor does a
   due date set by somebody else. A manager's `/eta` counts, because the bot writes it. A ticket fixed within the limit
   counts as met. When Jira is down, the due date and so the moment come later.
-- The table under the tiles shows how many tickets each percentage comes from. The poster answer counts any move to
-  Done, whoever made it.
+- The board has one part for the assignees (technical team) and one for the reviewers (sales and support). The hidden
+  constant `tech_team` is the list `team` of `ticketing_channels.yaml`; everybody else is a reviewer.
+- Only a reviewer confirms. A ticket the technical team closed itself in time counts neither for the confirmation nor for
+  «رفع بدون باز شدن دوباره»; it is in the tile «بسته‌شده بدون تایید». Jira shows the bot's account for what people do in
+  Telegram, so the sync reads the real person from the bot's note and stores them in `jira_status_history.actor`
+  (migration 014).
+- The table at the bottom shows how many tickets each percentage comes from.
 
 ## Changing a target
 

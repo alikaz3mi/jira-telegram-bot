@@ -13,6 +13,7 @@ from typing import Sequence
 from zoneinfo import ZoneInfo
 
 from jira_telegram_bot.entities.constants import persian_messages as fa
+from jira_telegram_bot.entities.status_change import StatusChange
 from jira_telegram_bot.entities.ticketing import SupportKeyResult
 from jira_telegram_bot.entities.ticketing import SupportMetric
 from jira_telegram_bot.entities.ticketing import SupportOkrs
@@ -27,6 +28,7 @@ from jira_telegram_bot.utils.work_hours import work_hours
 
 FIXED_STATUSES = REVIEW_STATUSES + DONE_STATUSES
 CANCELLED_STATUSES = ("Cancel",)
+OPEN_STEPS = (SupportMetric.FIX, SupportMetric.CONFIRM)
 WEEK = timedelta(days=7)
 NEAR_PERCENT = 10
 MAX_LATE_LISTED = 5
@@ -46,7 +48,7 @@ class SupportOkrReportUseCase:
 
         Args:
             okrs: Key results and their targets.
-            routing: Channels and their projects.
+            routing: Channels, their projects and the technical team.
             tracker: Issue tracker.
         """
         self._okrs = okrs
@@ -79,10 +81,13 @@ class SupportOkrReportUseCase:
                 start=write_day((now - WEEK).astimezone(self._zone)),
                 end=write_day(now.astimezone(self._zone)),
             ),
-            fa.OKR_REPORT_OBJECTIVE.format(objective=html.escape(self._okrs.objective)),
-            *(self._describe(result, counted, recent, now) for result in self._okrs.key_results),
-            self._describe_open(counted, now),
         ]
+        for okr in self._okrs.okrs:
+            parts.append(
+                fa.OKR_REPORT_OBJECTIVE.format(team=html.escape(okr.team), objective=html.escape(okr.objective)),
+            )
+            parts += [self._describe(result, counted, recent, now) for result in okr.key_results]
+            parts += [self._describe_open(result, counted, now) for result in okr.key_results if result.metric in OPEN_STEPS]
         if not self._okrs.approved:
             parts.append(fa.OKR_REPORT_PROPOSED)
         return "\n\n".join(parts)
@@ -96,7 +101,8 @@ class SupportOkrReportUseCase:
             now: The moment of the report.
 
         Returns:
-            Whether the standard was met, or None while that is still open.
+            Whether the standard was met, or None while that is still open. It stays
+            open for the reviewer when the technical team closed the ticket in time.
         """
         fixed_at = _first_move(ticket, FIXED_STATUSES)
         if result.metric is SupportMetric.RESPONSE:
@@ -107,11 +113,21 @@ class SupportOkrReportUseCase:
         if fixed_at is None:
             return None
         if result.metric is SupportMetric.CONFIRM:
-            answered_at = _first_move(ticket, DONE_STATUSES + REOPEN_STATUSES, since=fixed_at)
-            return self._in_time(result, fixed_at, answered_at, now)
+            answer = _first(ticket, DONE_STATUSES + REOPEN_STATUSES, since=fixed_at)
+            in_time = self._in_time(result, fixed_at, answer and answer.changed_at, now)
+            return None if in_time and not self._by_reviewer(answer) else in_time
         if _reopened(ticket):
             return False
-        return True if _first_move(ticket, DONE_STATUSES) else None
+        return True if self._confirmed(ticket) else None
+
+    def _by_reviewer(self, move: StatusChange) -> bool:
+        """Return whether somebody outside the technical team is behind a status change."""
+        team = {name.lower() for name in self._routing.team}
+        return bool(move.actor) and move.actor.lower() not in team
+
+    def _confirmed(self, ticket: TicketHistory) -> bool:
+        """Return whether a reviewer ever closed the ticket."""
+        return any(move.to_status in DONE_STATUSES and self._by_reviewer(move) for move in ticket.moves)
 
     def _in_time(
         self,
@@ -151,13 +167,18 @@ class SupportOkrReportUseCase:
         verdicts = [self.verdict(result, ticket, now) for ticket in tickets]
         return [verdict for verdict in verdicts if verdict is not None]
 
-    def _describe_open(self, counted: Sequence[TicketHistory], now: datetime) -> str:
-        """Count the unfinished tickets and name those whose time for the fix is over."""
-        waiting = [ticket for ticket in counted if ticket.status in REVIEW_STATUSES]
-        unfixed = [ticket for ticket in counted if ticket.status not in FIXED_STATUSES]
-        limit = next((result for result in self._okrs.key_results if result.metric is SupportMetric.FIX), None)
-        late = [ticket for ticket in unfixed if limit and self.verdict(limit, ticket, now) is False]
-        lines = [fa.OKR_REPORT_OPEN.format(unfixed=len(unfixed), waiting=len(waiting))]
+    def _describe_open(self, limit: SupportKeyResult, counted: Sequence[TicketHistory], now: datetime) -> str:
+        """Count the tickets that wait for a step and name those whose time for it is over."""
+        if limit.metric is SupportMetric.FIX:
+            waiting = [ticket for ticket in counted if ticket.status not in FIXED_STATUSES]
+            lines = [fa.OKR_REPORT_UNFIXED.format(count=len(waiting))]
+        else:
+            waiting = [ticket for ticket in counted if ticket.status in REVIEW_STATUSES]
+            lines = [fa.OKR_REPORT_WAITING.format(count=len(waiting))]
+            closed = [ticket for ticket in counted if ticket.status in DONE_STATUSES and not self._confirmed(ticket)]
+            if closed:
+                lines.append(fa.OKR_REPORT_UNCONFIRMED.format(count=len(closed)))
+        late = [ticket for ticket in waiting if self.verdict(limit, ticket, now) is False]
         if late:
             lines.append(fa.OKR_REPORT_LATE.format(count=len(late)))
         lines += [
@@ -170,15 +191,21 @@ class SupportOkrReportUseCase:
         return "\n".join(lines)
 
 
-def _first_move(
+def _first_move(ticket: TicketHistory, statuses: Sequence[str]) -> Optional[datetime]:
+    """Return when a ticket first entered one of the statuses."""
+    move = _first(ticket, statuses)
+    return move and move.changed_at
+
+
+def _first(
     ticket: TicketHistory,
     statuses: Sequence[str],
     since: Optional[datetime] = None,
-) -> Optional[datetime]:
-    """Return when a ticket first entered one of the statuses, from a moment on."""
+) -> Optional[StatusChange]:
+    """Return the first move to one of the statuses, from a moment on."""
     return next(
         (
-            move.changed_at
+            move
             for move in ticket.moves
             if move.to_status in statuses and (since is None or move.changed_at >= since)
         ),

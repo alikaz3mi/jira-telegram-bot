@@ -15,6 +15,7 @@ from jira_telegram_bot.entities.ticketing.message import ThreadMessage
 from jira_telegram_bot.entities.ticketing.person import Person
 from jira_telegram_bot.entities.ticketing.support_okr import SupportKeyResult
 from jira_telegram_bot.entities.ticketing.support_okr import SupportMetric
+from jira_telegram_bot.entities.ticketing.support_okr import SupportOkr
 from jira_telegram_bot.entities.ticketing.support_okr import SupportOkrs
 from jira_telegram_bot.entities.ticketing.support_okr import TicketHistory
 from jira_telegram_bot.entities.ticketing.support_okr import Workday
@@ -40,6 +41,7 @@ __all__ = [
     "RecordedMessage",
     "SupportKeyResult",
     "SupportMetric",
+    "SupportOkr",
     "SupportOkrs",
     "ThreadMessage",
     "Ticket",

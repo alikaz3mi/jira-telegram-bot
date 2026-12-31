@@ -56,8 +56,16 @@ class SupportKeyResult(BaseModel):
         return self
 
 
+class SupportOkr(BaseModel):
+    """The objective of one side of a ticket."""
+
+    team: str = Field(description="Who it belongs to")
+    objective: str = Field(description="The objective")
+    key_results: List[SupportKeyResult] = Field(min_length=1, description="Its key results")
+
+
 class SupportOkrs(BaseModel):
-    """The objective, its key results and the weekly report about them."""
+    """The OKRs of the assignees and the reviewers, and the weekly report about them."""
 
     approved: bool = Field(default=False, description="Whether management has accepted the targets")
     report_chat_id: Optional[int] = Field(default=None, description="Group of the report; None switches it off")
@@ -65,8 +73,12 @@ class SupportOkrs(BaseModel):
     period_start: date = Field(description="First day of the period")
     period_end: date = Field(description="Last day of the period")
     workday: Workday = Field(default_factory=Workday, description="Working hours")
-    objective: str = Field(description="The objective")
-    key_results: List[SupportKeyResult] = Field(min_length=1, description="Its key results")
+    okrs: List[SupportOkr] = Field(min_length=1, description="One OKR for each side")
+
+    @property
+    def key_results(self) -> List[SupportKeyResult]:
+        """The key results of every side."""
+        return [result for okr in self.okrs for result in okr.key_results]
 
 
 class TicketHistory(BaseModel):

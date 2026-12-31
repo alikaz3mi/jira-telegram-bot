@@ -345,7 +345,7 @@ TICKET_MENU = (
 )
 
 OKR_REPORT_TITLE = "📊 <b>گزارش هفتگی OKR پشتیبانی</b>\n{start} تا {end}"
-OKR_REPORT_OBJECTIVE = "🎯 {objective}"
+OKR_REPORT_OBJECTIVE = "<b>━ {team}</b>\n🎯 {objective}"
 OKR_REPORT_RESULT = (
     "{sign} <b>{title}</b>\n"
     "از اول فصل: {period}\n"
@@ -354,7 +354,9 @@ OKR_REPORT_RESULT = (
 )
 OKR_REPORT_SHARE = "{percent}٪ از {count} تیکت"
 OKR_REPORT_NO_DATA = "بدون داده"
-OKR_REPORT_OPEN = "🎫 منتظر رفع: {unfixed} تیکت، منتظر تایید: {waiting} تیکت"
-OKR_REPORT_LATE = "⏳ مهلت رفع {count} تیکت گذشته است:"
+OKR_REPORT_UNFIXED = "🎫 منتظر رفع: {count} تیکت"
+OKR_REPORT_WAITING = "🎫 منتظر تایید: {count} تیکت"
+OKR_REPORT_UNCONFIRMED = "⚠️ بسته‌شده به دست تیم فنی، بدون تایید فروش یا پشتیبانی: {count} تیکت"
+OKR_REPORT_LATE = "⏳ مهلت {count} تیکت گذشته است:"
 OKR_REPORT_LATE_LINE = "• {link} {summary}"
 OKR_REPORT_PROPOSED = "هدف‌های این گزارش پیشنهادی است و هنوز تایید نشده است."

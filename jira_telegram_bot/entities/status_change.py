@@ -16,6 +16,10 @@ class StatusChange(BaseModel):
     to_status: str = Field(description="New status")
     changed_at: datetime = Field(description="When the status changed")
     changed_by: Optional[str] = Field(default=None, description="Who changed the status")
+    actor: Optional[str] = Field(
+        default=None,
+        description="Jira username of the person behind the change, also when the ticket bot made it",
+    )
     project: str = Field(description="Project key")
 
     class Config:

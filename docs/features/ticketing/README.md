@@ -137,7 +137,8 @@ In private, `/open` lists the tickets that wait for the person who asks, and
 ## Weekly key result report
 
 Saturdays at 09:00 the bot can send the key results of the tickets to a group. They are defined in
-`config/support_okrs.yaml`: the time for the fix given by the assignee, fix, answer of the poster, and fixes that lasted. Each is the share
+`config/support_okrs.yaml`: the time for the fix given by the assignee, fix, and fixes that lasted for the
+technical team, and the confirmation for sales and support. Each is the share
 of tickets that met the standard, for the period and for the last seven days. The report reads the history
 of status and due date from Jira, so it does not need the Postgres sync. Only a time for the fix counts as the first
 response (within 2 working hours), not any other message; see [the dashboards](../../grafana/README.md).

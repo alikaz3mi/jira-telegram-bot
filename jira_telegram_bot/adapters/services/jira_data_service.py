@@ -16,6 +16,7 @@ from jira_telegram_bot.entities.status_change import StatusChange
 from jira_telegram_bot.use_cases.interfaces.jira_data_service_interface import JiraDataServiceInterface
 from jira_telegram_bot.use_cases.interfaces.task_manager_repository_interface import TaskManagerRepositoryInterface
 from jira_telegram_bot.utils.fix_time_given import fix_time_given_at
+from jira_telegram_bot.utils.status_actor import status_actor
 
 
 class JiraDataService(JiraDataServiceInterface):
@@ -455,6 +456,7 @@ class JiraDataService(JiraDataServiceInterface):
                                 to_status=item.toString if hasattr(item, 'toString') else 'Unknown',
                                 changed_at=changed_at,
                                 changed_by=history.author.displayName if hasattr(history, 'author') and history.author else 'Unknown',
+                                actor=status_actor(issue, history, self._ticket_bot),
                                 project=issue.fields.project.key,
                             )
                             status_changes.append(change)

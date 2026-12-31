@@ -14,6 +14,7 @@ from zoneinfo import ZoneInfo
 
 from jira_telegram_bot import DEFAULT_PATH
 from jira_telegram_bot.adapters.ticketing.channel_file import load_support_okrs
+from jira_telegram_bot.adapters.ticketing.channel_file import load_routing
 from jira_telegram_bot.adapters.ticketing.jira_issue_tracker import JiraIssueTracker
 from jira_telegram_bot.entities.status_change import StatusChange
 from jira_telegram_bot.entities.ticketing import SupportKeyResult
@@ -39,10 +40,17 @@ def at(day: int, hour: int, minute: int = 0) -> datetime:
 
 
 def ticket(key: str, created: datetime, *moves, status: str = "") -> TicketHistory:
-    """A ticket with (moment, from, to) moves."""
+    """A ticket with (moment, from, to) moves, by a reviewer unless a fourth item names somebody."""
     changes = [
-        StatusChange(issue_key=key, from_status=old, to_status=new, changed_at=when, project="PARSCHAT")
-        for when, old, new in moves
+        StatusChange(
+            issue_key=key,
+            from_status=old,
+            to_status=new,
+            changed_at=when,
+            actor=who[0] if who else "support205",
+            project="PARSCHAT",
+        )
+        for when, old, new, *who in moves
     ]
     return TicketHistory(
         key=key,
@@ -118,6 +126,38 @@ class ReportTest(unittest.IsolatedAsyncioTestCase):
         self.assertIs(verdicts["confirm"], True)
         self.assertIs(verdicts["lasting"], False)
 
+    def test_only_a_reviewer_confirms(self):
+        def closed(hour, who, status="Done"):
+            fix = (at(2, 11), "Backlog", "Review", "dev")
+            return ticket("PARSCHAT-1", at(2, 10), fix, (at(3, hour), "Review", status, who))
+
+        cases = [
+            (closed(10, "support205"), True, True),
+            (closed(10, "DEV"), None, None),
+            (closed(10, None), None, None),
+            (closed(17, "dev"), False, None),
+            (closed(10, "support205", "To Do"), True, False),
+        ]
+        for history, confirm, lasting in cases:
+            with self.subTest(move=history.moves[-1]):
+                verdicts = self.verdicts(history, at(9, 9))
+                self.assertIs(verdicts["confirm"], confirm)
+                self.assertIs(verdicts["lasting"], lasting)
+
+    async def test_each_side_has_its_own_part(self):
+        fix = (at(2, 11), "Backlog", "Review", "dev")
+        self.tracker.past = [
+            ticket("PARSCHAT-1", at(2, 10)),
+            ticket("PARSCHAT-2", at(2, 10), fix),
+            ticket("PARSCHAT-3", at(2, 10), fix, (at(2, 12), "Review", "Done", "dev")),
+        ]
+        technical, reviewers = (await self.report.execute(at(9, 9))).split("فروش و پشتیبانی (تاییدکننده)")
+        self.assertIn("PARSCHAT-1", technical)
+        self.assertNotIn("PARSCHAT-2", technical)
+        self.assertIn("PARSCHAT-2", reviewers)
+        self.assertIn("بدون تایید فروش یا پشتیبانی: 1 تیکت", reviewers)
+        self.assertNotIn("PARSCHAT-1<", reviewers)
+
     async def test_first_answer_is_the_time_the_assignee_gives(self):
         def given(key, *moments):
             return ticket(key, at(2, 10)).model_copy(update={"fix_time_given_at": next(iter(moments), None)})
@@ -142,7 +182,7 @@ class ReportTest(unittest.IsolatedAsyncioTestCase):
         self.assertIn("🔴 <b>اعلام رفع مشکل", text)
         self.assertIn("از اول فصل: 50٪ از 2 تیکت", text)
         self.assertIn("🟢 <b>رفع مشکل بدون باز شدن دوباره", text)
-        self.assertIn("منتظر رفع: 1 تیکت، منتظر تایید: 0 تیکت", text)
+        self.assertIn("منتظر رفع: 1 تیکت", text)
         self.assertIn('<a href="https://jira/browse/PARSCHAT-4">PARSCHAT-4</a> summary &lt;PARSCHAT-4&gt;', text)
         self.assertIn("هنوز تایید نشده", text)
         self.assertNotIn("PARSCHAT-2", text)
@@ -220,12 +260,19 @@ class HistoryTest(unittest.IsolatedAsyncioTestCase):
         def item(field, old, new):
             return SimpleNamespace(field=field, fromString=old, toString=new, **{"from": old, "to": new})
 
+        note = SimpleNamespace(
+            created="2027-01-02T12:00:02.000+0330",
+            author=SimpleNamespace(name="dev"),
+            body="h6. Ticket bot: fix reported by [~real]",
+        )
+
         def issue(key, created):
             fields = SimpleNamespace(
                 summary="s",
                 status=SimpleNamespace(name="Done"),
                 created=created,
                 assignee=SimpleNamespace(key="b"),
+                comment=SimpleNamespace(comments=[note]),
             )
             histories = [
                 entry("2027-01-03T10:00:00.000+0330", item("status", "Review", "Done")),
@@ -243,6 +290,7 @@ class HistoryTest(unittest.IsolatedAsyncioTestCase):
         found = await JiraIssueTracker(client, "https://jira").histories(["PARSCHAT"], "telegram-issue", at(2, 0))
         self.assertEqual([history.key for history in found], ["PARSCHAT-2"])
         self.assertEqual([move.to_status for move in found[0].moves], ["Review", "Done"])
+        self.assertEqual([move.actor for move in found[0].moves], ["real", None])
         self.assertEqual(found[0].fix_time_given_at, at(2, 11))
         self.assertEqual(client.search_issues.call_args.kwargs["expand"], "changelog")
         self.assertIn('created >= "2027-01-01"', client.search_issues.call_args.args[0])
@@ -258,6 +306,8 @@ class ConfigTest(unittest.TestCase):
         board = json.loads((DEFAULT_PATH / "docs" / "grafana" / "support-okrs.json").read_text(encoding="utf-8"))
         panels = {panel["id"]: panel for panel in board["panels"]}
         constants = {item["name"]: item["query"] for item in board["templating"]["list"] if item["type"] == "constant"}
+        routing = load_routing(DEFAULT_PATH / "config" / "ticketing_channels.yaml")
+        self.assertEqual(constants["tech_team"].split(","), list(routing.team))
         self.assertEqual(constants["holidays"], ",".join(day.isoformat() for day in okrs.workday.holidays))
         tiles = {"response": 18, "fix": 11, "confirm": 12, "lasting": 13}
         for result in okrs.key_results:

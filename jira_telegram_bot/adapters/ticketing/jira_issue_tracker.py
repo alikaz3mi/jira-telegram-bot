@@ -30,6 +30,7 @@ from jira_telegram_bot.use_cases.interfaces.ticketing import IssueTrackerInterfa
 from jira_telegram_bot.use_cases.interfaces.ticketing import TrackerUnavailable
 from jira_telegram_bot.use_cases.interfaces.ticketing import TransitionUnavailable
 from jira_telegram_bot.utils.fix_time_given import fix_time_given_at
+from jira_telegram_bot.utils.status_actor import status_actor
 
 ROOT_CAUSE = "customfield_10601"
 TARGET_END = "customfield_10110"
@@ -123,7 +124,7 @@ class JiraIssueTracker(IssueTrackerInterface):
             self._jira.search_issues,
             jql,
             maxResults=False,
-            fields="summary,status,created,assignee",
+            fields="summary,status,created,assignee,comment",
             expand="changelog",
         )
         ticket_bot = await self._run(self._jira.current_user, "name")
@@ -248,6 +249,7 @@ class JiraIssueTracker(IssueTrackerInterface):
                 to_status=item.toString,
                 changed_at=datetime.strptime(entry.created, JIRA_TIME),
                 changed_by=getattr(getattr(entry, "author", None), "name", None),
+                actor=status_actor(issue, entry, ticket_bot),
                 project=issue.key.rsplit("-", 1)[0],
             )
             for entry in issue.changelog.histories
