@@ -296,7 +296,8 @@ TICKET_REMINDER_THREAD = "⏰ {who}\n{link} {waiting}، {age}"
 TICKET_REMINDER_DIRECT = "⏰ <b>{count} تیکت منتظر شماست</b>"
 TICKET_REMINDER_NEEDS_OWNER = "بدون مسئول، {managers}"
 TICKET_REMINDER_NO_ONE = "بدون مسئول"
-TICKET_REMINDER_LINE = "• {link} {summary} ({waiting}، {age})"
+TICKET_REMINDER_LINE = "• {link} {summary} ({waiting}، {age}) {post}"
+TICKET_POST_LINK = "پیام کانال"
 TICKET_REMINDER_MORE = "و {count} تیکت دیگر. فهرست کامل: /open"
 TICKET_REMINDER_FAILED = "⚠️ {count} پیام در جیرا ثبت نشده است."
 TICKET_WAITING_OWNER = "منتظر تعیین مسئول"
@@ -317,12 +318,20 @@ TICKET_HELP = (
     "/open فهرست تیکت‌های باز این گروه"
 )
 
-# The menu Telegram shows when somebody types a slash in a ticket group.
 TICKET_PRIVATE_START = (
     "سلام 👋 از این به بعد خبر تیکت‌های شما همین‌جا می‌آید: وقتی تیکتی به شما سپرده شود، "
     "کسی روی آن نظر بدهد یا زمانی که برای رفع گفته‌اید برسد.\n"
-    "دستورهای تیکت را در گروه و زیر همان تیکت بنویسید."
+    "تیکت‌هایی که منتظر شماست: /open"
 )
+TICKET_PRIVATE_HELP = (
+    "/open تیکت‌هایی که منتظر شماست\n\n"
+    "بقیه دستورها را در گروه و زیر همان تیکت بنویسید، چون آنجا معلوم است منظور کدام تیکت است:\n"
+    "/status، /assign، /eta، /fixed، /resolve، /reopen"
+)
+TICKET_PRIVATE_NONE = "الان تیکتی منتظر شما نیست."
+TICKET_PRIVATE_UNKNOWN = "حساب تلگرام شما در فهرست اعضا نیست. به مدیر کانال خبر بدهید."
+# The menus Telegram shows when somebody types a slash, in a ticket group and in private.
+TICKET_PRIVATE_MENU = (("open", "تیکت‌هایی که منتظر شماست"), ("help", "راهنما"))
 TICKET_MENU = (
     ("status", "وضعیت تیکت"),
     ("assign", "سپردن تیکت، بدون نام یعنی خودم"),

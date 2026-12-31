@@ -38,6 +38,7 @@ from jira_telegram_bot.use_cases.interfaces.ticketing import PeopleDirectoryInte
 from jira_telegram_bot.use_cases.interfaces.ticketing import TicketRepositoryInterface
 from jira_telegram_bot.use_cases.interfaces.ticketing import TrackerUnavailable
 from jira_telegram_bot.use_cases.ticketing.handle_command_use_case import ALIASES
+from jira_telegram_bot.use_cases.ticketing.issue_draft import post_link
 from jira_telegram_bot.use_cases.ticketing.review_open_tickets_use_case import ReviewOpenTicketsUseCase
 from tests.unit_tests.ticketing.fakes import DEVELOPER
 from tests.unit_tests.ticketing.fakes import FakeDecisions
@@ -437,7 +438,8 @@ class ScheduleTest(TicketingFlowTest):
         await self.run_schedule()
         self.assertEqual(self.last["chat"], SUPPORT_GROUP)
         self.assertIn("@Devel", self.last["text"])
-        self.assertIn("https://t.me/c/", self.last["text"])
+        self.assertIn(f"{post_link(SUPPORT_CHANNEL, 100)}\">پیام کانال", self.last["text"])
+        self.assertIn(f"{post_link(SUPPORT_GROUP, self.tickets.by_issue('PARSCHAT-1').thread_id)}\">PARSCHAT-1", self.last["text"])
 
     async def test_reminder_goes_to_the_thread_the_group_and_the_person(self) -> None:
         await self.open_bug()
@@ -747,7 +749,7 @@ class QuestionTest(TicketingFlowTest):
 class JobsTest(TicketingFlowTest):
     async def test_start_schedules_the_sync_and_every_enabled_channel(self) -> None:
         info = AsyncMock(return_value=WebhookInfo(url="", has_custom_certificate=False, pending_update_count=0))
-        menu, removed = AsyncMock(side_effect=[TimedOut(), None]), AsyncMock()
+        menu, removed = AsyncMock(side_effect=[TimedOut(), None, None]), AsyncMock()
         self.bot._menu_published = False
         with (
             patch.object(Bot, "get_webhook_info", new=info),
@@ -757,9 +759,10 @@ class JobsTest(TicketingFlowTest):
             await self.bot.start_jobs(self.bot.application)
             await self.bot.sync_job()
             await self.bot.sync_job()
-        self.assertEqual(menu.await_count, 2)
-        self.assertTrue({name for name, _ in menu.call_args.kwargs["commands"]} <= set(ALIASES))
-        self.assertEqual(menu.call_args.kwargs["scope"].type, "all_group_chats")
+        self.assertEqual(menu.await_count, 3)
+        self.assertTrue({name for call in menu.call_args_list for name, _ in call.kwargs["commands"]} <= set(ALIASES))
+        scopes = [call.kwargs["scope"].type for call in menu.call_args_list[1:]]
+        self.assertEqual(scopes, ["all_group_chats", "all_private_chats"])
         jobs = {job.id: job.next_run_time for job in self.bot._scheduler._scheduler.get_jobs()}
         await self.bot.stop_jobs(self.bot.application)
         self.assertEqual(set(jobs), {"ticketing-sync", "ticketing-review-support", "ticketing-review-social"})
@@ -1065,19 +1068,34 @@ class RepeatTest(TicketingFlowTest):
 
 
 class PrivateChatTest(TicketingFlowTest):
-    async def test_start_is_answered_and_creates_nothing(self) -> None:
+    async def ask(self, text: str, writer: int) -> str:
         with patch.object(Bot, "send_message", new=AsyncMock()) as answer:
             await self.feed(
                 message={
                     "message_id": 1,
                     "date": self.tick(),
-                    "chat": {"id": POSTER, "type": "private", "first_name": "S"},
-                    "from": {"id": POSTER, "is_bot": False, "first_name": "S"},
-                    "text": "/start",
+                    "chat": {"id": writer, "type": "private", "first_name": "S"},
+                    "from": {"id": writer, "is_bot": False, "first_name": "S"},
+                    "text": text,
                 },
             )
         answer.assert_awaited_once()
+        return answer.call_args.kwargs["text"]
+
+    async def test_start_is_answered_and_creates_nothing(self) -> None:
+        self.assertIn("/open", await self.ask("/start", POSTER))
+        self.assertIn("/fixed", await self.ask("/help", POSTER))
         self.assertEqual(self.tracker.drafts, [])
+
+    async def test_open_lists_only_what_waits_for_the_writer(self) -> None:
+        await self.open_bug()
+        self.assertIn("PARSCHAT-1", await self.ask("/open", DEVELOPER))
+        self.assertNotIn("PARSCHAT-1", await self.ask("/open", POSTER))
+        self.assertIn("فهرست اعضا نیست", await self.ask("/open", STRANGER))
+        await self.write(DEVELOPER, "/fixed")
+        await self.tap(DEVELOPER, self.last["buttons"][0][1])
+        self.assertNotIn("PARSCHAT-1", await self.ask("/open", DEVELOPER))
+        self.assertIn("PARSCHAT-1", await self.ask("/open@ticket_bot", POSTER))
 
 
 class SyncTest(TicketingFlowTest):

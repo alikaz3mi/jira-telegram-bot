@@ -4,12 +4,27 @@ from __future__ import annotations
 
 from datetime import datetime
 from html import escape
+from typing import Optional
 
 from jira_telegram_bot.entities.constants import persian_messages as fa
 from jira_telegram_bot.entities.ticketing import Ticket
 from jira_telegram_bot.entities.ticketing import TicketStage
 from jira_telegram_bot.use_cases.ticketing.issue_draft import post_link
 from jira_telegram_bot.use_cases.ticketing.post_text import shorten
+
+
+def responsible(ticket: Ticket) -> Optional[str]:
+    """Return who has to act.
+
+    Args:
+        ticket: An unresolved ticket.
+
+    Returns:
+        Jira username of the poster while a fix or a question waits for them,
+        else of the assignee.
+    """
+    in_review = ticket.stage is TicketStage.REVIEW and not ticket.reason_asked
+    return ticket.reviewer if in_review or ticket.waiting_since is not None else ticket.assignee
 
 
 def waiting_for(ticket: Ticket) -> str:
@@ -45,7 +60,7 @@ def ticket_age(ticket: Ticket, now: datetime) -> str:
 
 
 def ticket_line(ticket: Ticket, now: datetime) -> str:
-    """Return one line of a list, linked to the thread where people answer.
+    """Return one line of a list, linked to the thread where people answer and to the channel post.
 
     Args:
         ticket: An unresolved ticket.
@@ -54,13 +69,12 @@ def ticket_line(ticket: Ticket, now: datetime) -> str:
     Returns:
         Telegram HTML.
     """
-    if ticket.group_id and ticket.thread_id:
-        url = post_link(ticket.group_id, ticket.thread_id)
-    else:
-        url = post_link(ticket.post.channel_id, ticket.post.post_id)
+    post_url = post_link(ticket.post.channel_id, ticket.text_message_id or ticket.post.post_id)
+    url = post_link(ticket.group_id, ticket.thread_id) if ticket.group_id and ticket.thread_id else post_url
     return fa.TICKET_REMINDER_LINE.format(
         link=f'<a href="{url}">{escape(ticket.issue_key or "")}</a>',
         summary=escape(shorten(ticket.summary, 60)),
         waiting=waiting_for(ticket),
         age=ticket_age(ticket, now),
+        post=f'<a href="{post_url}">{fa.TICKET_POST_LINK}</a>',
     )

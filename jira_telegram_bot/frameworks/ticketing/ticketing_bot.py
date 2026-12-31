@@ -9,6 +9,8 @@ from typing import List
 
 from telegram import BotCommandScopeAllChatAdministrators
 from telegram import BotCommandScopeAllGroupChats
+from telegram import BotCommandScopeAllPrivateChats
+from telegram import LinkPreviewOptions
 from telegram import Message
 from telegram import Update
 from telegram.error import TelegramError
@@ -33,11 +35,13 @@ from jira_telegram_bot.use_cases.ticketing.edit_post_use_case import EditPostUse
 from jira_telegram_bot.use_cases.ticketing.estimate_use_case import EstimateUseCase
 from jira_telegram_bot.use_cases.ticketing.handle_command_use_case import HandleCommandUseCase
 from jira_telegram_bot.use_cases.ticketing.link_thread_use_case import LinkThreadUseCase
+from jira_telegram_bot.use_cases.ticketing.private_chat_use_case import PrivateChatUseCase
 from jira_telegram_bot.use_cases.ticketing.record_thread_message_use_case import RecordThreadMessageUseCase
 from jira_telegram_bot.use_cases.ticketing.resolve_ticket_use_case import REASON_CALLBACK
 from jira_telegram_bot.use_cases.ticketing.sync_jira_use_case import SyncJiraUseCase
 
 ALBUM_WAIT_SECONDS = 3
+NO_PREVIEW = LinkPreviewOptions(is_disabled=True)
 SYNC_MINUTES = 1
 ALLOWED_UPDATES = [
     Update.CHANNEL_POST,
@@ -64,6 +68,7 @@ class TicketingBot:
         sync: SyncJiraUseCase,
         reviews: ReviewSchedule,
         estimate: EstimateUseCase,
+        private_chat: PrivateChatUseCase,
     ) -> None:
         """Register the handlers.
 
@@ -79,6 +84,7 @@ class TicketingBot:
             sync: Reads Jira.
             reviews: The scheduled runs.
             estimate: Promised times.
+            private_chat: Answers private messages.
         """
         self.application = application
         self._scheduler = scheduler
@@ -91,6 +97,7 @@ class TicketingBot:
         self._sync = sync
         self._reviews = reviews
         self._estimate = estimate
+        self._private_chat = private_chat
         self._albums: Dict[str, List[Message]] = defaultdict(list)
         self._sync_running = asyncio.Lock()
         self._menu_published = False
@@ -136,6 +143,7 @@ class TicketingBot:
         bot = self.application.bot
         try:
             await bot.set_my_commands(fa.TICKET_MENU, scope=BotCommandScopeAllGroupChats())
+            await bot.set_my_commands(fa.TICKET_PRIVATE_MENU, scope=BotCommandScopeAllPrivateChats())
             await bot.delete_my_commands(scope=BotCommandScopeAllChatAdministrators())
             await bot.delete_my_commands()
         except TelegramError as error:
@@ -212,8 +220,10 @@ class TicketingBot:
             await self._record.execute(thread_message)
 
     async def on_private(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-        """Tell somebody who opened the bot what it is for."""
-        await update.message.reply_text(fa.TICKET_PRIVATE_START)
+        """Answer in a private chat."""
+        message = update.message
+        answer = self._private_chat.execute(message.text or "", person_of(message.from_user))
+        await message.reply_text(answer, parse_mode="HTML", link_preview_options=NO_PREVIEW)
 
     async def on_edited_message(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         """Update the mirrored comment."""

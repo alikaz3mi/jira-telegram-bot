@@ -28,7 +28,7 @@ fix.
 5. **Schedule.** Every hour from 09:00 to 18:00, Saturday to Thursday, the bot reads Jira, lets the decision
    model judge the conversation, then reminds in three places: a reply under
    each post, one list in the group, and a private list to each person who has
-   to act. A ticket without an owner tags the managers, in the group only. A
+   to act. Each line links to the thread and to the channel post. A ticket without an owner tags the managers, in the group only. A
    ticket is due when whoever must act has written nothing for an hour. That is the
    assignee, but the poster while a fix waits for confirmation or while Jev
    finds that the assignee asked something support has not answered.
@@ -109,6 +109,8 @@ channel file names the person such messages count as, for commands as well.
 ### Private messages
 
 Everybody presses Start once on the ticket bot. Until then the main bot is tried.
+In private, `/open` lists the tickets that wait for the person who asks, and
+`/help` explains where the other commands belong.
 
 ### Adding a channel
 

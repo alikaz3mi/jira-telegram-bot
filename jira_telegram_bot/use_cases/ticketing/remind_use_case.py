@@ -18,10 +18,10 @@ from jira_telegram_bot import LOGGER
 from jira_telegram_bot.entities.constants import persian_messages as fa
 from jira_telegram_bot.entities.ticketing import Ticket
 from jira_telegram_bot.entities.ticketing import TicketChannel
-from jira_telegram_bot.entities.ticketing import TicketStage
 from jira_telegram_bot.use_cases.interfaces.ticketing import MessengerInterface
 from jira_telegram_bot.use_cases.interfaces.ticketing import TicketRepositoryInterface
 from jira_telegram_bot.use_cases.ticketing.create_ticket_use_case import MAX_REJECTIONS
+from jira_telegram_bot.use_cases.ticketing.ticket_list import responsible
 from jira_telegram_bot.use_cases.ticketing.ticket_list import ticket_age
 from jira_telegram_bot.use_cases.ticketing.ticket_list import ticket_line
 from jira_telegram_bot.use_cases.ticketing.ticket_list import waiting_for
@@ -75,8 +75,8 @@ class RemindUseCase:
         by_person: Dict[str, List[Ticket]] = defaultdict(list)
         for ticket in due:
             by_group[ticket.group_id].append(ticket)
-            if self._responsible(ticket):
-                by_person[self._responsible(ticket)].append(ticket)
+            if responsible(ticket):
+                by_person[responsible(ticket)].append(ticket)
         arrived = set(delivered)
         complete = True
         for ticket in due[: channel.max_reminded]:
@@ -124,7 +124,7 @@ class RemindUseCase:
             stage, whichever is latest.
         """
         moments = [ticket.stage_since]
-        person = self._responsible(ticket)
+        person = responsible(ticket)
         if person:
             moments += [message.sent_at for message in self._tickets.messages(ticket, person, ticket.stage_since)]
         if ticket.estimate_at:
@@ -133,17 +133,10 @@ class RemindUseCase:
             moments = [moment for moment in moments if moment <= ticket.waiting_since] + [ticket.waiting_since]
         return max(moments)
 
-    @staticmethod
-    def _responsible(ticket: Ticket) -> Optional[str]:
-        """Return who has to act: the poster while a fix or a question waits for them, else the assignee."""
-        in_review = ticket.stage is TicketStage.REVIEW and not ticket.reason_asked
-        waits_for_reviewer = in_review or ticket.waiting_since is not None
-        return ticket.reviewer if waits_for_reviewer else ticket.assignee
-
     def _thread_text(self, channel: TicketChannel, ticket: Ticket, now: datetime) -> str:
         """Render the reply under the post of a ticket."""
         return fa.TICKET_REMINDER_THREAD.format(
-            who=self._heading(channel, self._responsible(ticket)),
+            who=self._heading(channel, responsible(ticket)),
             link=self._thread.link(ticket.issue_key),
             waiting=waiting_for(ticket),
             age=ticket_age(ticket, now),
@@ -164,7 +157,7 @@ class RemindUseCase:
         listed = tickets[: channel.max_reminded]
         by_person: Dict[Optional[str], List[Ticket]] = defaultdict(list)
         for ticket in listed:
-            by_person[self._responsible(ticket)].append(ticket)
+            by_person[responsible(ticket)].append(ticket)
         parts = [fa.TICKET_REMINDER.format(count=len(tickets))]
         for person, own in by_person.items():
             parts.append("\n".join([self._heading(channel, person)] + [ticket_line(ticket, now) for ticket in own]))
