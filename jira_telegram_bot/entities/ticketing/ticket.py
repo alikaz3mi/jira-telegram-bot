@@ -63,6 +63,7 @@ class Ticket(BaseModel):
         description="Newest message of the assignee already judged for that",
     )
     estimate_at: Optional[datetime] = Field(default=None, description="When the assignee expects to be done")
+    estimate_given_at: Optional[datetime] = Field(default=None, description="When the assignee wrote that time")
     estimate_notified: bool = Field(default=False, description="Whether the assignee was told that time has come")
     reason_asked: bool = Field(default=False, description="Whether the reason was asked in this stage")
     checked_until: Optional[datetime] = Field(

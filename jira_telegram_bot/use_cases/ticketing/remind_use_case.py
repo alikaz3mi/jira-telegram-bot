@@ -21,6 +21,7 @@ from jira_telegram_bot.entities.ticketing import TicketChannel
 from jira_telegram_bot.use_cases.interfaces.ticketing import MessengerInterface
 from jira_telegram_bot.use_cases.interfaces.ticketing import TicketRepositoryInterface
 from jira_telegram_bot.use_cases.ticketing.create_ticket_use_case import MAX_REJECTIONS
+from jira_telegram_bot.use_cases.ticketing.ticket_list import channel_link
 from jira_telegram_bot.use_cases.ticketing.ticket_list import responsible
 from jira_telegram_bot.use_cases.ticketing.ticket_list import ticket_age
 from jira_telegram_bot.use_cases.ticketing.ticket_list import ticket_line
@@ -140,6 +141,7 @@ class RemindUseCase:
             link=self._thread.link(ticket.issue_key),
             waiting=waiting_for(ticket),
             age=ticket_age(ticket, now),
+            post=channel_link(ticket),
         )
 
     def _digest(self, channel: TicketChannel, tickets: List[Ticket], failed: int, now: datetime) -> str:

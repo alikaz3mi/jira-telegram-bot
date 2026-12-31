@@ -59,6 +59,30 @@ def ticket_age(ticket: Ticket, now: datetime) -> str:
     return fa.TICKET_AGE_DAYS.format(count=hours // 24) if hours >= 24 else fa.TICKET_AGE_HOURS.format(count=hours)
 
 
+def channel_url(ticket: Ticket) -> str:
+    """Return the address of the channel post of a ticket.
+
+    Args:
+        ticket: The ticket.
+
+    Returns:
+        A t.me/c link, to the part of the post that holds the text.
+    """
+    return post_link(ticket.post.channel_id, ticket.text_message_id or ticket.post.post_id)
+
+
+def channel_link(ticket: Ticket) -> str:
+    """Return a link to the channel post of a ticket.
+
+    Args:
+        ticket: The ticket.
+
+    Returns:
+        Telegram HTML.
+    """
+    return f'<a href="{channel_url(ticket)}">{fa.TICKET_POST_LINK}</a>'
+
+
 def ticket_line(ticket: Ticket, now: datetime) -> str:
     """Return one line of a list, linked to the thread where people answer and to the channel post.
 
@@ -69,12 +93,12 @@ def ticket_line(ticket: Ticket, now: datetime) -> str:
     Returns:
         Telegram HTML.
     """
-    post_url = post_link(ticket.post.channel_id, ticket.text_message_id or ticket.post.post_id)
-    url = post_link(ticket.group_id, ticket.thread_id) if ticket.group_id and ticket.thread_id else post_url
+    in_thread = ticket.group_id and ticket.thread_id
+    url = post_link(ticket.group_id, ticket.thread_id) if in_thread else channel_url(ticket)
     return fa.TICKET_REMINDER_LINE.format(
         link=f'<a href="{url}">{escape(ticket.issue_key or "")}</a>',
         summary=escape(shorten(ticket.summary, 60)),
         waiting=waiting_for(ticket),
         age=ticket_age(ticket, now),
-        post=f'<a href="{post_url}">{fa.TICKET_POST_LINK}</a>',
+        post=channel_link(ticket),
     )

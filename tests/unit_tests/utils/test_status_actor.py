@@ -33,9 +33,10 @@ class StatusActorTest(unittest.TestCase):
 
     def test_other_comments_name_nobody(self):
         forged = at(1, "someone", "h6. Ticket bot: confirmed by [~sup]")
+        given = at(2, "bot", "h6. Ticket bot: fix time given at 2027-01-02T09:00:00.000+0330")
         mirrored = at(2, "bot", "h6. Telegram: a message about [~sup]")
         late = at(400, "bot", "h6. Ticket bot: confirmed by [~sup]")
-        self.assertIsNone(self.actor(at(0, "bot"), forged, mirrored, late))
+        self.assertIsNone(self.actor(at(0, "bot"), forged, given, mirrored, late))
         self.assertIsNone(self.actor(at(0, "bot")))
 
 

@@ -30,6 +30,7 @@ from jira_telegram_bot.use_cases.interfaces.ticketing import IssueTrackerInterfa
 from jira_telegram_bot.use_cases.interfaces.ticketing import TrackerUnavailable
 from jira_telegram_bot.use_cases.interfaces.ticketing import TransitionUnavailable
 from jira_telegram_bot.utils.fix_time_given import fix_time_given_at
+from jira_telegram_bot.utils.fix_time_given import fix_time_note
 from jira_telegram_bot.utils.status_actor import status_actor
 
 ROOT_CAUSE = "customfield_10601"
@@ -165,12 +166,17 @@ class JiraIssueTracker(IssueTrackerInterface):
         url = self._jira._get_latest_url(f"issue/{issue_key}/assignee")
         self._jira._session.put(url, json={"name": jira_username})
 
-    async def set_due_date(self, issue_key: str, due_date: str) -> None:
-        """Set Due Date, and Target end where the issue has it: the team keeps the two equal."""
+    async def set_due_date(self, issue_key: str, due_date: str, given_at: Optional[datetime] = None) -> None:
+        """Set Due Date, and Target end where the issue has it: the team keeps the two equal.
+
+        When the time was given goes into a comment of the same request.
+        """
         meta = await self._run(self._jira.editmeta, issue_key)
         fields = {name: due_date for name in ("duedate", TARGET_END) if name in meta["fields"]}
         issue = await self._run(self._jira.issue, issue_key, fields="summary")
-        await self._run(issue.update, fields=fields)
+        noted = given_at is not None and "comment" in meta["fields"]
+        update = {"comment": [{"add": {"body": fix_time_note(given_at)}}]} if noted else None
+        await self._run(issue.update, fields=fields, update=update)
 
     async def add_to_active_sprint(self, issue_key: str, board_id: int) -> Optional[str]:
         """Add an issue to the active sprint; see the port.

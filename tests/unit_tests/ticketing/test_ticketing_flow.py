@@ -459,7 +459,10 @@ class ScheduleTest(TicketingFlowTest):
         self.assertIn("@Devel", replies[first.thread_id])
         self.assertNotIn("PARSCHAT-2", replies[first.thread_id])
         self.assertIn("@Boss", replies[second.thread_id])
+        self.assertIn(f"{post_link(SUPPORT_CHANNEL, 100)}\">پیام کانال", replies[first.thread_id])
+        self.assertIn(f"{post_link(SUPPORT_CHANNEL, 200)}\">پیام کانال", replies[second.thread_id])
         [(person, text)] = self.messenger.direct
+        self.assertIn(f"{post_link(SUPPORT_CHANNEL, 100)}\">پیام کانال", text)
         self.assertEqual(person, DEVELOPER)
         self.assertIn("PARSCHAT-1", text)
         self.assertNotIn("PARSCHAT-2", text)
@@ -740,11 +743,14 @@ class EstimateTest(TicketingFlowTest):
         self.assertEqual(len(self.messenger.sent), 1)
         self.assertIn("@Devel", self.last["text"])
         self.assertEqual([number for number, _ in self.messenger.direct], [DEVELOPER])
+        for text in (self.last["text"], self.messenger.direct[0][1]):
+            self.assertIn(f"{post_link(SUPPORT_CHANNEL, 100)}\">پیام کانال", text)
 
     async def test_promise_is_the_due_date_in_jira(self) -> None:
         await self.promise("فردا درست میشه")
         expected = self.ticket.estimate_at.date().isoformat()
         self.assertEqual(self.issue.due_date, expected)
+        self.assertLess(abs(self.tracker.given[0] - self.clock), timedelta(seconds=2))
         self.messenger.sent.clear()
         await self.bot.sync_job()
         self.assertEqual(self.messenger.sent, [])
@@ -757,12 +763,17 @@ class EstimateTest(TicketingFlowTest):
         self.tracker.down = True
         await self.write(DEVELOPER, "فردا درست میشه")
         self.assertIn("زمان تخمینی", self.last["text"])
+        first = self.ticket.estimate_given_at
+        self.assertLess(abs(first - self.clock), timedelta(seconds=2))
+        self.clock += timedelta(minutes=3)
+        await self.write(DEVELOPER, "نه، پس فردا درست میشه")
         self.tracker.down = False
         self.decisions.probability = 0
         await self.bot.sync_job()
+        self.assertEqual(self.tracker.given, [first])
         self.assertEqual(self.issue.due_date, self.ticket.estimate_at.date().isoformat())
         self.assertIsNone(self.ticket.pending_due_date)
-        self.assertEqual(len(self.issue.comments), 1)
+        self.assertEqual(len(self.issue.comments), 2)
 
     async def test_refused_due_date_is_reported_once(self) -> None:
         self.tracker.refuses_dates = True

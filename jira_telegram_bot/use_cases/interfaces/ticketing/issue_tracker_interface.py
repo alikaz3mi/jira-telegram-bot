@@ -86,8 +86,14 @@ class IssueTrackerInterface(ABC):
         """Assign an issue."""
 
     @abstractmethod
-    async def set_due_date(self, issue_key: str, due_date: str) -> None:
-        """Set the day (YYYY-MM-DD) an issue should be done, replacing an earlier one."""
+    async def set_due_date(self, issue_key: str, due_date: str, given_at: Optional[datetime] = None) -> None:
+        """Set the day an issue should be done, replacing an earlier one.
+
+        Args:
+            issue_key: The issue.
+            due_date: The day, YYYY-MM-DD.
+            given_at: When the assignee said so; kept on the issue.
+        """
 
     @abstractmethod
     async def add_to_active_sprint(self, issue_key: str, board_id: int) -> Optional[str]:

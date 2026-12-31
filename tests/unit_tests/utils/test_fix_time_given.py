@@ -3,9 +3,13 @@
 from __future__ import annotations
 
 import unittest
+from datetime import datetime
+from datetime import timedelta
+from datetime import timezone
 from types import SimpleNamespace
 
 from jira_telegram_bot.utils.fix_time_given import fix_time_given_at
+from jira_telegram_bot.utils.fix_time_given import fix_time_note
 
 
 def change(hour: int, author: str, *items) -> SimpleNamespace:
@@ -50,6 +54,20 @@ class FixTimeGivenTest(unittest.TestCase):
         self.assertIsNone(self.given("SECOND", change(10, "second", due), handover))
         self.assertIsNone(self.given("SECOND", change(12, "first", due), handover))
         self.assertEqual(self.given("DEV", change(10, "dev", ("assignee", None, "DEV"), due)), 10)
+
+    def test_message_time_in_the_note_of_the_same_update(self):
+        due = ("duedate", None, "2027-01-03")
+        written_at = datetime(2027, 1, 2, 9, 30, tzinfo=timezone(timedelta(hours=3, minutes=30)))
+        note = fix_time_note(written_at)
+        cases = (("bot", 12, note, 9), ("dev", 12, note, 12), ("bot", 11, note, 12), ("bot", 12, "h6. Ticket bot: x", 12))
+        for author, hour, body, expected in cases:
+            with self.subTest(author=author, hour=hour, body=body):
+                found = issue("DEV", change(12, "bot", due))
+                comment = change(hour, author)
+                comment.body = body
+                found.fields.comment = SimpleNamespace(comments=[comment])
+                moment = fix_time_given_at(found, "bot")
+                self.assertEqual(int(moment[11:13]), expected)
 
 
 if __name__ == "__main__":

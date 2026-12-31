@@ -286,13 +286,13 @@ TICKET_ESTIMATE_SET = "⏱ زمان تخمینی رفع: {time}\nسررسید ت
 TICKET_ESTIMATE_USAGE = "زمان را بعد از دستور بنویسید، مثلا <code>/eta 2 ساعت دیگه</code> یا <code>/eta فردا ساعت 10</code>"
 TICKET_ESTIMATE_DUE = (
     "⏰ {assignee} زمانی که برای رفع {link} گفته بودید رسید.\n"
-    "اگر رفع شده /fixed را بفرستید، وگرنه زمان تازه را بنویسید."
+    "اگر رفع شده /fixed را بفرستید، وگرنه زمان تازه را بنویسید.\n{post}"
 )
-TICKET_ESTIMATE_DUE_DIRECT = "⏰ زمانی که برای رفع {link} گفته بودید رسید:\n{summary}"
+TICKET_ESTIMATE_DUE_DIRECT = "⏰ زمانی که برای رفع {link} گفته بودید رسید:\n{summary}\n{post}"
 TICKET_OPEN_LIST = "🎫 <b>تیکت‌های باز: {count}</b>"
 TICKET_OPEN_NONE = "تیکت بازی وجود ندارد."
 TICKET_REMINDER = "⏰ <b>{count} تیکت هنوز باز است</b>"
-TICKET_REMINDER_THREAD = "⏰ {who}\n{link} {waiting}، {age}"
+TICKET_REMINDER_THREAD = "⏰ {who}\n{link} {waiting}، {age}\n{post}"
 TICKET_REMINDER_DIRECT = "⏰ <b>{count} تیکت منتظر شماست</b>"
 TICKET_REMINDER_NEEDS_OWNER = "بدون مسئول، {managers}"
 TICKET_REMINDER_NO_ONE = "بدون مسئول"

@@ -63,6 +63,7 @@ class FakeTracker(IssueTrackerInterface):
         self.refuses_dates = False
         self.sprint = "S-1"
         self.planned: List[Any] = []
+        self.given: List[Any] = []
         self.past: List[Any] = []
 
     def _write(self) -> None:
@@ -146,11 +147,12 @@ class FakeTracker(IssueTrackerInterface):
         self._write()
         self.change(issue_key, assignee=jira_username)
 
-    async def set_due_date(self, issue_key, due_date):
+    async def set_due_date(self, issue_key, due_date, given_at=None):
         self._write()
         if self.refuses_dates:
             raise ValueError("400")
         self.change(issue_key, due_date=due_date)
+        self.given.append(given_at)
 
     async def add_to_active_sprint(self, issue_key, board_id):
         self._write()

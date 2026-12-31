@@ -25,7 +25,8 @@
 - The first response is the moment the assignee says by when it will be fixed. The ticket bot writes that into the due
   date, and the sync stores the moment in `fix_time_given_at` (migration 013). Other messages do not count, nor does a
   due date set by somebody else. A manager's `/eta` counts, because the bot writes it. A ticket fixed within the limit
-  counts as met. When Jira is down, the due date and so the moment come later.
+  counts as met. The moment is that of the message: the bot writes it in a comment, «Ticket bot: fix time given at …»,
+  together with the due date. Due dates from before 2026-12-31 have no such comment and count from their own time.
 - The board has one part for the assignees (technical team) and one for the reviewers (sales and support). The hidden
   constant `tech_team` is the list `team` of `ticketing_channels.yaml`; everybody else is a reviewer.
 - Only a reviewer confirms. A ticket the technical team closed itself in time counts neither for the confirmation nor for

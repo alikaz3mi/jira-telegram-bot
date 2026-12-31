@@ -22,6 +22,7 @@ from jira_telegram_bot.use_cases.interfaces.ticketing import IssueTrackerInterfa
 from jira_telegram_bot.use_cases.interfaces.ticketing import TicketRepositoryInterface
 from jira_telegram_bot.use_cases.interfaces.ticketing import TrackerUnavailable
 from jira_telegram_bot.use_cases.ticketing.post_text import hide_private_data
+from jira_telegram_bot.use_cases.ticketing.ticket_list import channel_link
 from jira_telegram_bot.use_cases.ticketing.ticket_locks import TicketLocks
 from jira_telegram_bot.use_cases.ticketing.ticket_permissions import TicketPermissions
 from jira_telegram_bot.use_cases.ticketing.ticket_permissions import same_user
@@ -99,7 +100,7 @@ class EstimateUseCase:
         moment = find_time(text, written_at.astimezone(self._zone))
         if moment is None or not await self._promised(ticket, text):
             return ticket
-        return await self._keep(ticket, moment)
+        return await self._keep(ticket, moment, written_at)
 
     async def set(self, ticket: Ticket, text: str, actor: Person, written_at: datetime) -> Ticket:
         """Handle the /eta command, the ticket's lock held.
@@ -128,7 +129,7 @@ class EstimateUseCase:
         if moment is None:
             await self._thread.say(ticket, fa.TICKET_ESTIMATE_USAGE)
             return ticket
-        return await self._keep(ticket, moment)
+        return await self._keep(ticket, moment, written_at)
 
     async def notify_due(self) -> None:
         """Tell every assignee whose time has come, once."""
@@ -169,7 +170,11 @@ class EstimateUseCase:
         link = self._thread.link(ticket.issue_key)
         delivered = await self._thread.say(
             ticket,
-            fa.TICKET_ESTIMATE_DUE.format(assignee=self._thread.mention(ticket.assignee), link=link),
+            fa.TICKET_ESTIMATE_DUE.format(
+                assignee=self._thread.mention(ticket.assignee),
+                link=link,
+                post=channel_link(ticket),
+            ),
         )
         if not delivered:
             self._tickets.update(ticket, estimate_notified=False)
@@ -177,14 +182,23 @@ class EstimateUseCase:
         if ticket.assignee:
             await self._thread.tell(
                 ticket.assignee,
-                fa.TICKET_ESTIMATE_DUE_DIRECT.format(link=link, summary=escape(ticket.summary)),
+                fa.TICKET_ESTIMATE_DUE_DIRECT.format(
+                    link=link,
+                    summary=escape(ticket.summary),
+                    post=channel_link(ticket),
+                ),
             )
 
-    async def _keep(self, ticket: Ticket, moment: datetime) -> Ticket:
-        """Save an estimate, repeat it so a misread time is noticed, and make it the due date."""
+    async def _keep(self, ticket: Ticket, moment: datetime, written_at: datetime) -> Ticket:
+        """Save an estimate, repeat it so a misread time is noticed, and make it the due date.
+
+        While Jira has not taken an earlier estimate, that one stays the first answer.
+        """
+        waiting = ticket.pending_due_date and ticket.estimate_at and ticket.estimate_given_at
         ticket = self._tickets.update(
             ticket,
             estimate_at=moment,
+            estimate_given_at=ticket.estimate_given_at if waiting else written_at.astimezone(self._zone),
             estimate_notified=False,
             pending_due_date=moment.date().isoformat(),
         )
@@ -207,7 +221,7 @@ class EstimateUseCase:
         if ticket.estimate_at is None:
             return self._tickets.update(ticket, pending_due_date=None)
         try:
-            await self._tracker.set_due_date(ticket.issue_key, due_date)
+            await self._tracker.set_due_date(ticket.issue_key, due_date, ticket.estimate_given_at)
         except TrackerUnavailable as error:
             LOGGER.warning(f"{ticket.issue_key} gets its due date later: {error}")
             return ticket

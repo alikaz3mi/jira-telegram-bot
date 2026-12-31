@@ -146,7 +146,17 @@ class JiraIssueTrackerTest(unittest.IsolatedAsyncioTestCase):
         for offered in (["duedate", TARGET_END], ["duedate"]):
             self.client.editmeta.return_value = {"fields": dict.fromkeys(offered, {})}
             await self.tracker.set_due_date("P-1", "2027-01-02")
-            self.client.issue.return_value.update.assert_called_with(fields=dict.fromkeys(offered, "2027-01-02"))
+            update = self.client.issue.return_value.update
+            update.assert_called_with(fields=dict.fromkeys(offered, "2027-01-02"), update=None)
+
+    async def test_due_date_keeps_when_it_was_given(self) -> None:
+        given_at = datetime(2027, 1, 1, 12, 5, tzinfo=timezone.utc)
+        note = {"comment": [{"add": {"body": "h6. Ticket bot: fix time given at 2027-01-01T12:05:00.000+0000"}}]}
+        for offered, expected in ((["duedate", "comment"], note), (["duedate"], None)):
+            self.client.editmeta.return_value = {"fields": dict.fromkeys(offered, {})}
+            await self.tracker.set_due_date("P-1", "2027-01-02", given_at)
+            update = self.client.issue.return_value.update
+            update.assert_called_with(fields={"duedate": "2027-01-02"}, update=expected)
 
     async def test_only_the_active_sprint_of_the_board_itself(self) -> None:
         sprints = [(9, 48, "S-A"), (7, 38, "S-A"), (5, 38, "old")]
